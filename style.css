@@ -135,3 +135,5 @@ dialog:has(.research-tree){width:min(760px,94vw);max-width:none}
 #relicCodex{display:grid;gap:4px;list-style:none;padding:0;margin:8px 0}
 #relicCodex li{padding:4px 0;border-bottom:1px solid var(--edge)}
 #relicCodex .relic-ownership{color:var(--ember)}
+
+.settings-sound{display:block;margin:12px 0}

@@ -43,8 +43,13 @@ const lineageFor=(star,identity)=>specialLineages[lineageIndex(star,identity)];
 const maxStar=7;
 const roleFor=(star,identity)=>isSpecial(star,identity)?0:star>=6?sins[identity].role:
   identity<families.length?families[identity].role:identity-families.length;
+const fourthRankFamilies=[0,1,2,3,4,10];
+const fourthRankFamily=identity=>fourthRankFamilies[families[identity].role];
 function canPair(unit) {
-  return Boolean(unit && (isSpecial(unit.star,unit.identity)?unit.star<3:unit.star<5 && unit.identity<families.length));
+  return Boolean(unit && !unit.locked && unit.star<4 && (isSpecial(unit.star,unit.identity)?unit.star<3:unit.identity<families.length));
+}
+function pairResult(unit) {
+  return recipeTower(unit.star+1,unit.star===3?fourthRankFamily(unit.identity):unit.identity);
 }
 const points = [[.3,0],[.3,4],[11.7,4],[11.7,.3],[7.85,.3],[7.85,11.7],[11.65,11.7],[11.65,7.85],[.35,7.85],[.35,11.65],[4,11.65],[4,0]];
 const segments = points.slice(1).map(([x,y], i) => {
@@ -55,7 +60,10 @@ const pathLength = segments.reduce((sum, segment) => sum + segment.length, 0);
 const maxRound=150;
 const enemyHealthMultiplier=1.5;
 const legacyDefeatsPerPoint=2;
-const bossLimit=28;
+const roundMinimum=40;
+const minimumBossDuration=28;
+const bossWaveSize=2;
+const combatSoulDivisor=2;
 const difficultyNames=['이지','노말','하드'];
 const difficultyIndex=round=>Math.floor((round-1)/50);
 const enemyTypes={
@@ -80,7 +88,7 @@ function wavePlan(round) {
   const count=12+Math.floor(local/4)+tier*3;
   const boss=local%10===0;
   const entries=[];
-  const add=(type,gap=.63)=>entries.push({type,gap});
+  const add=(type,gap=.63)=>entries.push({type,gap:gap/2},{type,gap:gap/2});
   if(boss) {
     const pattern=(Math.floor(round/10)-1)%bossPatterns.length;
     const n=12+Math.floor(local/10)+tier*2;
@@ -103,7 +111,7 @@ function wavePlan(round) {
     }
     add(type,gap);
   }
-  if(round%7===0) entries[entries.length-1].type='mission';
+  if(round%7===0) for(const entry of entries.slice(-2)) entry.type='mission';
   return {entries,pattern:null};
 }
 const skills = {
@@ -237,10 +245,10 @@ function reset() {
   game = {
     round:1, phase:'ready', life:30, gold:100+profile.wealth*20, kills:0, missionKills:0,
     board:Array(cells.length).fill(null), reserve:[], seen:[null,new Set(),new Set(),new Set()], passiveDone:new Set(),
-    enemies:[], shots:[], relics:relicCatalog.map(()=>0), incomeTicks:0,
+    enemies:[], shots:[], relics:relicCatalog.map(()=>0), incomeTicks:0, soulRemainder:0,
     selected:null, pick:null, moving:false, travel:0, nextSpawn:0, spawned:0, count:0,
-    mergeSource:null, skillPreview:null,
-    autoTime:7, speed:1, paused:false, enemyDeaths:[], bossFall:null, bossDefeated:false, bossRewarded:false,bossTime:null,bossKills:0,cleared:0,
+    mergeSource:null, mergeOverview:false, skillPreview:null,
+    autoTime:7, speed:1, paused:false, enemyDeaths:[], bossFall:null, pendingBossFalls:[], waveTime:0, waveBossKills:0, bossDefeated:false, bossRewarded:false,bossTime:null,bossKills:0,cleared:0,
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
     active:activeMissions.map(()=>({auto:false,queued:0,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
@@ -252,9 +260,9 @@ function reset() {
 }
 function mark(text) { if (text) game.text=text; dirty=true; }
 function odds() {
-  if(game.round<=50) return [90,7,3];
-  if(game.round<=100) return [80,16,4];
-  return [70,24,6];
+  if(game.round<=50) return [90,8,2];
+  if(game.round<=100) return [80,17,3];
+  return [70,25,5];
 }
 function recordAcquisition(unit) {
   const key=recipeKey(unit.star,unit.identity);
@@ -338,6 +346,7 @@ function ownedUnitCount(star,identity) {
 }
 function draw() {
   if (!canDraw()) return;
+  game.mergeOverview=false;
   if (game.reserve.length) {
     placeReward(game.selected,rewardForPlacement());
     return;
@@ -358,11 +367,11 @@ function refund(unit) {
   return Math.floor(unit.spent*sellPercent/100);
 }
 function canSell(unit) {
-  return Boolean(unit && unit.star<=5);
+  return Boolean(unit && unit.star<=5 && !unit.locked);
 }
 function sellTower(index) {
   const unit=game.board[index];
-  if (game.phase!=='ready' || game.paused || !canSell(unit)) return;
+  if (game.phase!=='ready' || !canCombine() || !canSell(unit)) return;
   const amount=refund(unit);
   game.board[index]=null;
   game.mergeSource=null;
@@ -376,6 +385,7 @@ function placeReward(index,unit) {
   game.board[index]=unit;
   game.runStarted=true;
   game.reserve.splice(reserveIndex,1);
+  game.mergeOverview=false;
   game.selected=index;
   game.pick=null;
   game.mergeSource=null;
@@ -386,7 +396,7 @@ function canReposition(unit) {
   return Boolean(unit && unit.star>=4 && (unit.star>=6 || !unit.moved));
 }
 function chooseCell(index) {
-  if (!['ready','wave'].includes(game.phase) || game.paused || game.bossFall) return;
+  if (!canCombine()) return;
   if(index===game.expedition.slot) {mark('파견한 악마가 돌아올 자리입니다. G로 복귀시킬 수 있습니다.');return;}
   const target=game.board[index];
   if (game.mergeSource!==null) {
@@ -396,7 +406,7 @@ function chooseCell(index) {
       mark(unitName(source)+'와 같은 악마를 선택하세요.');
       return;
     }
-    combine([game.mergeSource,index],recipeTower(source.star+1,source.identity));
+    combine([game.mergeSource,index],pairResult(source));
     return;
   }
   if (game.moving) {
@@ -420,63 +430,88 @@ function chooseCell(index) {
     return;
   }
   game.selected=index;
+  game.mergeOverview=false;
   mark();
 }
 function requirements(star,identity) {
   if(isSpecial(star,identity)) {
     const lineage=lineageIndex(star,identity);
-    return [[0,specialIdentity(1)+lineage],...(star===6?[[5,0],[4,5],[3,0]]:lineage===1?[[6,0],[5,5]]:[[6,6],[5,9]])];
-  }
-  if(star===5) {
-    const role=identity-families.length;
-    if(role===5) return [[4,10],[4,9],[3,10]];
-    return [[4,role],[4,role+roles.length],[3,role]];
+    const base=[0,specialIdentity(1)+lineage];
+    if(star===6) return [base,[4,0],[4,0],[3,0]];
+    return [base,...(lineage===1?[[6,0],[4,0]]:[[6,6],[4,4]])];
   }
   const family=sinFamilies[identity], role=sins[identity].role;
-  if(star===6) return [[5,family],[4,role===5?9:role===family?role+roles.length:role],[3,family]];
-  return [[6,identity],[5,families.length+role],[4,family]];
+  if(star===6) return [[4,fourthRankFamily(family)],[4,fourthRankFamilies[role]],[3,family]];
+  return [[6,identity],[4,fourthRankFamilies[role]],[4,fourthRankFamily(family)]];
 }
 function recipeSlots(star,role,inventory=game.board) {
   const used=new Set();
   return requirements(star,role).map(([tier,type])=>{
-    const find=rank=>inventory.findIndex((unit,i)=>unit?.star===rank && unit.identity===type && !used.has(i));
+    const find=rank=>inventory.findIndex((unit,i)=>unit?.star===rank && unit.identity===type && !unit.locked && !used.has(i));
     const index=tier===0?([1,2,3].map(find).find(index=>index>=0) ?? -1):find(tier);
     if (index>=0) used.add(index);
     return index;
   });
 }
 function canCraftUnit(star,identity) {
-  return star<6 || ownedUnitCount(star,identity)===0;
+  return star!==5 && (star<6 || ownedUnitCount(star,identity)===0);
 }
 function recipeMatch(star,role) {
-  if(!canCraftUnit(star,role)) return null;
+  if(star<6 || !canCraftUnit(star,role)) return null;
   const slots=recipeSlots(star,role);
   return slots.includes(-1)?null:slots;
 }
 function canCombine() {
-  return $('home').hidden && ['ready','wave'].includes(game.phase) && !game.bossFall && !game.paused && !$('dialog').open;
+  return $('home').hidden && ['ready','wave'].includes(game.phase) && !game.bossFall && !game.paused && !modalOpen();
 }
 function isPairMatch(source,target) {
-  return Boolean(source && target && source.star===target.star && source.identity===target.identity);
+  return Boolean(canPair(source) && canPair(target) && source.star===target.star && source.identity===target.identity);
+}
+function mergeOverviewSlots() {
+  const slots=new Set();
+  game.board.forEach((unit,i)=>{
+    if(canPair(unit) && game.board.some((other,j)=>i!==j && isPairMatch(unit,other))) slots.add(i);
+  });
+  for(const [star,entries] of recipeButtons) entries.forEach((_,identity)=>{
+    if(!recipeMatch(star,identity)) return;
+    const materials=requirements(star,identity);
+    game.board.forEach((unit,index)=>{
+      if(unit && !unit.locked && materials.some(([tier,id])=>
+        unit.identity===id && (tier===0?unit.star<=3:unit.star===tier))) slots.add(index);
+    });
+  });
+  return slots;
 }
 function selectMerge() {
-  const selected=game.board[game.selected];
-  if (!canCombine() || !canPair(selected)) return;
-  if (game.mergeSource!==null) {
+  if(!canCombine()) return;
+  if(game.mergeSource!==null || game.mergeOverview) {
     game.mergeSource=null;
-    mark('합성 선택을 취소했습니다.');
+    game.mergeOverview=false;
+    mark('합성 표시를 취소했습니다.');
     return;
   }
-  if (!game.board.some((unit,index)=>index!==game.selected && isPairMatch(selected,unit))) {
+  const selected=game.board[game.selected];
+  if(!selected) {
+    if(!mergeOverviewSlots().size) {mark('현재 조합 가능한 악마가 없습니다.');return;}
+    game.mergeOverview=true;
+    game.moving=false;
+    game.pick=null;
+    mark('조합에 사용할 수 있는 악마를 표시했습니다.');
+    return;
+  }
+  if(!canPair(selected)) return;
+  if(!game.board.some((unit,index)=>index!==game.selected && isPairMatch(selected,unit))) {
     mark(unitName(selected)+'가 한 기 더 필요합니다.');
     return;
   }
   game.mergeSource=game.selected;
+  game.moving=false;
   game.pick=null;
   mark(unitName(selected)+'와 같은 두 번째 악마를 클릭하세요.');
 }
 function combine(indices, unit) {
-  if (!canCombine() || !indices || !canCraftUnit(unit.star,unit.identity)) return;
+  if (!canCombine() || !indices?.length || !canCraftUnit(unit.star,unit.identity) ||
+      indices.some(index=>!game.board[index] || game.board[index].locked)) return;
   const slot=indices.includes(game.selected)?game.selected:indices[0];
   unit.spent=indices.reduce((sum,index)=>sum+game.board[index].spent,0);
   for (const index of indices) game.board[index]=null;
@@ -496,6 +531,7 @@ function combine(indices, unit) {
   game.pick=null;
   game.moving=false;
   game.mergeSource=null;
+  game.mergeOverview=false;
   mark(unitName(unit)+' 합성 완료');
   checkFormations();
 }
@@ -571,6 +607,7 @@ function restoreCodex() {
   const anchor=$('codexAnchor'), content=$('codexContent');
   if(content && content.parentElement!==anchor) anchor.append(content);
 }
+function modalOpen() { return $('dialog').open || $('settingsDialog').open; }
 function closeDialog() { restoreCodex(); $('dialog').close(); mark(); }
 function scoreRun() {
   return game.cleared*100+game.kills*5+game.bossKills*250+game.life*10;
@@ -677,11 +714,13 @@ function legacy() {
   body.append(button(game.phase==='over'?'새 게임':'닫기',game.phase==='over'?beginGame:closeDialog));
 }
 function startWave() {
-  if (game.phase!=='ready' || game.paused || $('dialog').open) return;
+  if (game.phase!=='ready' || game.paused || modalOpen()) return;
   game.plan=wavePlan(game.round);
   game.phase='wave';
   game.runStarted=true;
   game.spawned=0;
+  game.waveTime=0;
+  game.waveBossKills=0;
   game.bossDefeated=false;
   game.bossRewarded=false;
   game.bossTime=null;
@@ -698,7 +737,7 @@ function useResearchSkill() {
   mark('공허 파동 · 전장의 적을 2.5초간 둔화');
 }
 function toggleWave() {
-  if(game.bossFall) return;
+  if(game.bossFall || modalOpen()) return;
   if (game.phase==='wave') {
     game.paused=!game.paused;
     mark(game.paused?'웨이브를 정지했습니다.':'웨이브를 이어서 진행합니다.');
@@ -709,11 +748,18 @@ function advanceRound(round) {
   game.phase='ready';
   game.plan=wavePlan(game.round);
   game.autoTime=7;
-  game.gold+=8+Math.floor(round*.11);
+  addCombatSouls(8+Math.floor(round*.11));
   mark(round+'라운드 종료 · 완료 보상을 받았습니다.');
   if (round%10===0 && game.bossDefeated) {
     mark(round+'라운드 종료 · '+bossTicketTier(round)+'성 선택권을 받았습니다.');
   }
+}
+function addCombatSouls(amount) {
+  game.soulRemainder+=amount;
+  const souls=Math.floor(game.soulRemainder/combatSoulDivisor);
+  game.gold+=souls;
+  game.soulRemainder%=combatSoulDivisor;
+  return souls;
 }
 const bossTicketTier=round=>profile.choice || round>=50?3:round>=20?2:1;
 const missionTicketTier=round=>round>=75?3:round>=25?2:1;
@@ -729,7 +775,7 @@ const activeMissions=[
 const missionCapacity=3;
 function canQueueMission(index) {
   const state=game.active[index];
-  return canCombine() && game.round>=activeMissions[index].unlock && state.queued+state.alive<missionCapacity;
+  return canCombine() && !state.auto && game.round>=activeMissions[index].unlock && state.queued+state.alive<missionCapacity;
 }
 function queueMission(index) {
   if(!canQueueMission(index)) return;
@@ -743,6 +789,7 @@ function toggleMissionAuto(index) {
   const state=game.active[index];
   if(!canCombine() || !state.clears) return;
   state.auto=!state.auto;
+  if(!state.auto) state.queued=0;
   mark();
 }
 
@@ -760,7 +807,7 @@ function sendExpedition() {
   if(!canCombine() || zone.unit || !boss || game.round<boss.round || !unit) return;
   zone.slot=game.selected;zone.unit=unit;zone.wait=0;zone.attack=null;
   game.board[zone.slot]=null;
-  game.mergeSource=null;game.moving=false;
+  game.mergeSource=null;game.mergeOverview=false;game.moving=false;
   mark(unitName(unit)+' · 특수 보스 구역으로 파견');
 }
 function recallExpedition() {
@@ -786,16 +833,16 @@ function stepExpedition(dt) {
     time:duration,duration};
   zone.hp=Math.max(0,zone.hp-damage);
   if(zone.hp===0) {
-    game.gold+=boss.gold;
+    const souls=addCombatSouls(boss.gold);
     const legacyReward=recordLegacyDefeat();
     zone.index++;
     zone.hp=eventChallenges[zone.index]?.hp ?? 0;
-    mark(boss.name+' 격파 · 영혼 '+boss.gold+' 획득 · '+legacyReward);
+    mark(boss.name+' 격파 · 영혼 '+souls+' 획득 · '+legacyReward);
   } else mark();
 }
 function spawnMission(index) {
   const mission=activeMissions[index], state=game.active[index];
-  const hp=(mission.hp+Math.max(0,game.round-mission.unlock)*3.6)*enemyHealthMultiplier;
+  const hp=(mission.hp+Math.max(0,game.round-mission.unlock)*3.6)*enemyHealthMultiplier*1.5;
   const lanes=game.enemies.filter(enemy=>enemy.challenge===index).map(enemy=>enemy.lane);
   const lane=[0,-1,1].find(offset=>!lanes.includes(offset)) ?? 0;
   game.enemies.push({...position(0),progress:0,hp,max:hp,type:mission.type,challenge:index,lane,slow:0,stun:0,curse:0,shield:0});
@@ -816,17 +863,17 @@ function updateMissions(dt) {
       state.queued--;
       spawnMission(index);
     }
-    if(state.auto && state.wait<=0 && state.alive<missionCapacity) spawnMission(index);
+    if(state.auto && state.wait<=0 && !state.alive) spawnMission(index);
   });
 }
 function completeWave() {
   const round=game.round;
-  if(game.bossFall || game.cleared>=round) return;
+  if(game.bossFall || game.phase==='relic' || game.cleared>=round) return;
   game.cleared=round;
   if(game.bossDefeated && round%10===0) grantBossRewards();
   profile.best=Math.max(profile.best,round);
   save();
-  if(game.bossDefeated && round%10===0) {
+  if(round%10===0) {
     offerRelics(round,()=>finishWave(round));
     return;
   }
@@ -865,11 +912,13 @@ function bossTimedOut() {
   game.bossTime=null;
   for(const state of game.active) state.alive=0;
   game.enemies=[];
-  if(round===maxRound) {endRun('timeout');return;}
-  game.round++;
-  game.phase='ready';
-  startWave();
-  mark(round+'라운드 보스 제한시간 초과 · 보상 없이 다음 웨이브 시작');
+  offerRelics(round,()=>{
+    if(round===maxRound) {endRun('timeout');return;}
+    game.round++;
+    game.phase='ready';
+    startWave();
+    mark(round+'라운드 보스 제한시간 초과 · 다음 웨이브 시작');
+  });
 }
 function relicCard(id,ownership) {
   const relic=relicCatalog[id];
@@ -900,7 +949,8 @@ function offerRelics(round,finish) {
   }]);
   const tier=difficultyIndex(round);
   for(const [base,weight,value] of [[15,14,'bronze'],[30,9,'silver'],[49,5,'gold']]) {
-    candidates.push({gold:base+tier*7,weight,value,label:'영혼 '+(base+tier*7),effect:'즉시 지급'});
+    const gold=base+tier*7;
+    candidates.push({gold,weight,value,label:'영혼 '+Math.floor((gold+game.soulRemainder)/combatSoulDivisor),effect:'즉시 지급'});
   }
   for(const [star,weight,value] of [[1,10,'bronze'],[2,7,'silver'],[3,4,'gold']]) {
     candidates.push({star,weight,value,label:star+'성 선택권',effect:'원하는 정규 악마 한 기 선택'});
@@ -920,7 +970,7 @@ function offerRelics(round,finish) {
         game.relics[reward.id]++;
         if(reward.id===4) game.life+=2;
       } else if(reward.star) awardTicket(reward.star);
-      else game.gold+=reward.gold;
+      else addCombatSouls(reward.gold);
       closeDialog();
       finish();
     });
@@ -944,18 +994,18 @@ function offerRelics(round,finish) {
     cards.append(choice);
   }
   $('dialogBody').append(cards);
-  mark('보스 격파 · 보상 하나를 선택하세요.');
+  mark(round+'라운드 · 보상 하나를 선택하세요.');
 }
 function spawn() {
   const round=game.round;
   const entry=game.plan.entries[game.spawned];
   const threat=Math.min(round,50)+Math.max(0,round-50)*.38;
   const boss=entry.type==='boss', mission=entry.type==='mission';
-  if(boss) {game.bossTime=bossLimit;mark();}
+  if(boss && game.bossTime===null) {game.bossTime=Math.max(minimumBossDuration,roundMinimum-game.waveTime);mark();}
   const tier=difficultyIndex(round);
   const durability=[.85,1.12,1.36][tier];
   const bossAdjustment=boss?(round===maxRound?.82:[.78,1.10,1.06][tier]):1;
-  const hp=(12+threat*1.7+threat*threat*.19)*enemyTypes[entry.type].hp*durability*bossAdjustment*enemyHealthMultiplier;
+  const hp=(12+threat*1.7+threat*threat*.19)*enemyTypes[entry.type].hp*durability*bossAdjustment*enemyHealthMultiplier*(mission?1.5:1);
   game.enemies.push({...position(0),hp,max:hp,boss,mission,type:entry.type,pattern:boss?game.plan.pattern:null,
     progress:0,stun:0,slow:0,curse:0,shield:0,patternTriggered:false});
   recordEncounter(boss?'boss:'+game.plan.pattern:entry.type);
@@ -973,7 +1023,7 @@ function hitEnemy(enemy,damage) {
   enemy.hp-=damage-absorbed;
 }
 function step(dt) {
-  if (!$('home').hidden || game.paused || game.bossFall || $('dialog').open) return;
+  if (!$('home').hidden || game.paused || game.bossFall || modalOpen()) return;
   if(['ready','wave'].includes(game.phase)) {updateMissions(dt);stepExpedition(dt);}
   if (game.phase==='ready') {
     if (profile.auto) {
@@ -983,6 +1033,9 @@ function step(dt) {
     return;
   }
   if (game.phase!=='wave') return;
+  const remaining=Math.ceil(roundMinimum-game.waveTime);
+  game.waveTime+=dt;
+  if(remaining>0 && remaining!==Math.ceil(roundMinimum-game.waveTime)) mark();
   if(game.bossTime!==null) {
     const previous=Math.ceil(game.bossTime);
     game.bossTime=Math.max(0,game.bossTime-dt);
@@ -1055,11 +1108,16 @@ function step(dt) {
       game.kills++;
       const death={key:angelKey(enemy),x:enemy.x+(enemy.lane ?? 0)*.22,y:enemy.y,size:enemySpriteSize(enemy),age:0};
       if(enemy.boss) {
-        game.bossFall={...death,duration:reducedAuraMotion.matches ? .48 : 1.20};
-        game.bossDefeated=true;
-        game.bossTime=null;
+        const fall={...death,duration:reducedAuraMotion.matches ? .48 : 1.20};
+        if(game.bossFall) game.pendingBossFalls.push(fall);
+        else game.bossFall=fall;
+        game.waveBossKills++;
         game.bossKills++;
-        grantBossRewards();
+        if(game.waveBossKills===bossWaveSize) {
+          game.bossDefeated=true;
+          game.bossTime=null;
+          grantBossRewards();
+        }
       } else game.enemyDeaths.push(death);
       const earners=live.filter(({unit,cell})=>unit.role===3 && distance(cell,enemy)<=attackRange(unit));
       const bonus=Math.max(0,...earners.map(({unit})=>incomeBonus(unit)));
@@ -1067,18 +1125,20 @@ function step(dt) {
       if (bonus) game.shots.push({to:{x:enemy.x,y:enemy.y},role:3,effect:'income',
         star:Math.max(...earners.map(({unit})=>unit.star)),time:.32});
       game.incomeTicks+=skills.income.ticksPerKill+bonus+bounty+relicRank(1)+relicRank(3);
-      game.gold+=Math.floor(game.incomeTicks/skills.income.ticksPerSoul)+(enemy.boss?15:0);
-      game.incomeTicks%=skills.income.ticksPerSoul;
+      const ticksPerSoul=skills.income.ticksPerSoul*combatSoulDivisor;
+      game.gold+=Math.floor(game.incomeTicks/ticksPerSoul);
+      game.incomeTicks%=ticksPerSoul;
+      if(enemy.boss) addCombatSouls(15);
       if (enemy.mission) {
         const tier=missionTicketTier(game.round);
-        game.missionKills++;game.gold+=7;awardTicket(tier);
-        mark('미션 몬스터 처치 · 영혼 7 및 '+tier+'성 선택권 획득');
+        game.missionKills++;const souls=addCombatSouls(7);awardTicket(tier);
+        mark('미션 몬스터 처치 · 영혼 '+souls+' 및 '+tier+'성 선택권 획득');
       }
       if(enemy.challenge!==undefined) {
         const mission=activeMissions[enemy.challenge], state=game.active[enemy.challenge];
         state.alive--;state.clears++;
-        game.gold+=mission.gold;
-        mark(mission.name+' 처치 · 영혼 '+mission.gold+' 획득');
+        const souls=addCombatSouls(mission.gold);
+        mark(mission.name+' 처치 · 영혼 '+souls+' 획득');
       }
       mark();
       continue;
@@ -1105,7 +1165,7 @@ function step(dt) {
   }
   game.enemies=game.enemies.filter(enemy=>enemy.hp>0 && enemy.progress<pathLength);
   if (!game.life) endRun('loss');
-  else if(game.spawned===game.count && !game.enemies.length) {
+  else if(game.spawned===game.count && !game.enemies.length && game.waveTime>=roundMinimum) {
     completeWave();
   }
 }
@@ -1120,14 +1180,14 @@ function button(label,action,disabled=false,active=false) {
 }
 function renderRecipes() {
   const container=$('recipes');
-  for (const star of [5,6,7]) {
+  for (const star of [6,7]) {
     const details=document.createElement('details');
     const summary=document.createElement('summary');
     summary.textContent=star+'성 조합';
     details.append(summary);
     const entries=[];
     const count=identityCount(star);
-    for(let identity=star===5?families.length:0;identity<count;identity++) {
+    for(let identity=0;identity<count;identity++) {
       const row=document.createElement('div');
       row.className='recipe-row';
       const portrait=document.createElement('canvas');
@@ -1180,7 +1240,7 @@ function renderActiveMissions() {
     const unlocked=game.round>=mission.unlock;
     const row=document.createElement('div');
     const label=unlocked?mission.name+' · '+(game.phase==='wave'?'소환':'예약')+' · 전투 '+status.alive+
-      ' / 예약 '+status.queued+' · 영혼 '+mission.gold:mission.name+' · '+mission.unlock+'라운드 해금';
+      ' / 예약 '+status.queued+' · 영혼 '+Math.floor(mission.gold/combatSoulDivisor):mission.name+' · '+mission.unlock+'라운드 해금';
     const summon=button(label,()=>queueMission(i),!canQueueMission(i));
     summon.className='active-mission';
     row.append(summon);
@@ -1202,7 +1262,8 @@ function renderUI() {
   $('kills').textContent=game.kills;
   $('phase').textContent=game.bossFall?'보스 격파':game.phase==='over'?'게임 종료':game.phase==='relic'?'보스 보상 선택':game.paused?'일시정지':game.phase==='wave'?
     (game.round%10===0?'보스전':'전투 중')+' · '+(game.count-game.spawned+game.enemies.length)+'마리'+
-      (game.bossTime===null?'':' · 보스 '+Math.ceil(game.bossTime)+'초'):
+      (game.bossTime===null?(game.waveTime<roundMinimum?' · 최소 '+Math.max(0,Math.ceil(roundMinimum-game.waveTime))+'초':''):
+        ' · 보스 '+Math.ceil(game.bossTime)+'초'):
     '준비 시간'+(profile.auto?' · '+Math.max(0,Math.ceil(game.autoTime))+'초':'');
   $('notice').textContent=game.text;
   $('wave').disabled=Boolean(game.bossFall) || !['ready','wave'].includes(game.phase);
@@ -1231,6 +1292,7 @@ function renderUI() {
     game.pick=game.pick===unit?null:unit;
     game.moving=false;
     game.mergeSource=null;
+    game.mergeOverview=false;
     if (game.board[game.selected]) game.selected=null;
     mark();
   },game.paused || game.phase==='over',game.pick===unit)));
@@ -1273,6 +1335,16 @@ function renderUI() {
     merge.setAttribute('aria-keyshortcuts','R');
     actions.append(merge);
   }
+  if(selected) {
+    const lock=button(selected.locked?'조합·판매 잠금 해제':'조합·판매 잠금',()=>{
+      if(!canCombine()) return;
+      selected.locked=!selected.locked;
+      game.mergeSource=null;
+      mark(unitName(selected)+(selected.locked?' · 잠금 설정':' · 잠금 해제'));
+    },!canCombine(),selected.locked);
+    lock.setAttribute('aria-pressed',String(Boolean(selected.locked)));
+    actions.append(lock);
+  }
   if (canSell(selected)) {
     const slot=game.selected;
     const sale=button('판매 · 영혼 '+refund(selected),()=>sellTower(slot),!ready);
@@ -1282,7 +1354,7 @@ function renderUI() {
     actions.append(sale);
   }
   if(selected?.star>=4) actions.append(button(!canReposition(selected)?'이동 기회 사용 완료':game.moving?'이동 취소':'이동 · 자리 교환',()=>{
-    game.moving=!game.moving; game.pick=null; game.mergeSource=null; mark(game.moving?'목적지 또는 교환할 타워를 선택하세요.':'이동 취소');
+    game.moving=!game.moving; game.pick=null; game.mergeSource=null; game.mergeOverview=false; mark(game.moving?'목적지 또는 교환할 타워를 선택하세요.':'이동 취소');
   },!ready || !canReposition(selected),game.moving));
   for(const [star,entries] of recipeButtons) entries.forEach(({action,row,status,materials,progress},identity)=>{
     const previouslyCrafted=crafted.has(recipeKey(star,identity));
@@ -1312,7 +1384,7 @@ function renderUI() {
   const zone=game.expedition, eventBoss=eventChallenges[zone.index];
   $('eventInfo').textContent=!eventBoss?'특수 보스 전원 격파':game.round<eventBoss.round?
     eventBoss.name+' · '+eventBoss.round+'라운드 해금':
-    eventBoss.name+' · 체력 '+Math.ceil(zone.hp).toLocaleString('ko-KR')+'/'+eventBoss.hp.toLocaleString('ko-KR')+' · 보상 영혼 '+eventBoss.gold+
+    eventBoss.name+' · 체력 '+Math.ceil(zone.hp).toLocaleString('ko-KR')+'/'+eventBoss.hp.toLocaleString('ko-KR')+' · 보상 영혼 '+Math.floor(eventBoss.gold/combatSoulDivisor)+
     (game.phase!=='wave'?' · 웨이브 중 전투':'');
   $('sendEvent').disabled=!canCombine() || !!zone.unit || !selected || !eventBoss || game.round<eventBoss.round;
   $('recallEvent').disabled=!canCombine() || !zone.unit;
@@ -2185,16 +2257,18 @@ function paintBoard(now) {
     }
   }
   const mergeUnit=game.board[game.mergeSource];
-  if(!mergeUnit) paintRange();
+  const highlighted=game.mergeOverview?mergeOverviewSlots():null;
+  const highlight=figure=>highlighted?.has(figure.i) || isPairMatch(mergeUnit,figure.unit);
+  if(!mergeUnit && !game.mergeOverview) paintRange();
   const motions=new Map();
   for(const shot of game.shots) if(shot.from) motions.set(shot.from,shot);
   const figures=game.enemies.map(enemy=>({p:project(enemy.x+(enemy.lane ?? 0)*.22,enemy.y),enemy}));
   game.board.forEach((unit,i)=>{if(unit) figures.push({p:project(cells[i].x,cells[i].y),unit,cell:cells[i],i});});
-  const drawLayer=figure=>isPairMatch(mergeUnit,figure.unit)?3:figure.enemy?2:figure.i===game.selected?1:0;
+  const drawLayer=figure=>highlight(figure)?3:figure.enemy?2:figure.i===game.selected?1:0;
   figures.sort((a,b)=>drawLayer(a)-drawLayer(b) || a.p.y-b.p.y);
   let mergeShadePainted=false;
   for(const {p,unit,enemy,cell,i} of figures) {
-    if(!mergeShadePainted && isPairMatch(mergeUnit,unit)) {
+    if(!mergeShadePainted && highlight({i,unit})) {
       for(const shot of game.shots) paintEffect(shot);
       ctx.fillStyle='#100c17bd';
       ctx.fillRect(0,0,boardWidth,boardHeight);
@@ -2210,6 +2284,12 @@ function paintBoard(now) {
       paintCombatDemon(ctx,unit,x,y+16,attack,now,
         attack?attack.to.x-attack.from.x:0,attack?attack.to.y-attack.from.y:0);
       paintRankBadge(x,y+18,unit.star,now);
+      if(unit.locked) {
+        ctx.fillStyle='#fce39d';
+        ctx.fillRect(x+15,y+11,8,6);
+        ctx.strokeStyle='#fce39d';ctx.lineWidth=1.5;
+        ctx.strokeRect(x+17,y+7,4,6);
+      }
     } else {
       const size=enemySpriteSize(enemy);
       const stride=enemy.stun>0?null:enemy.progress*(enemy.boss?11:17);
@@ -2468,6 +2548,39 @@ $('homeCodex').onclick=()=>{
 };
 $('dialog').addEventListener('close',()=>{if(!$('dialog').open) restoreCodex();});
 $('options').onclick=showOptions;
+const settingsDialog=$('settingsDialog');
+function toggleSettings() {
+  if(!$('home').hidden) return;
+  if(settingsDialog.open) settingsDialog.close();
+  else {
+    $('settingsSound').checked=profile.sound;
+    settingsDialog.showModal();
+  }
+  mark();
+}
+function returnToTitle() {
+  settingsDialog.close();
+  if($('dialog').open) closeDialog();
+  showHome(true);
+  reset();
+}
+$('pauseMenu').onclick=toggleSettings;
+$('resumeGame').onclick=toggleSettings;
+$('returnHome').onclick=returnToTitle;
+$('exitGame').onclick=()=>{
+  if(window.chrome?.webview) {
+    window.chrome.webview.postMessage('exit-game');
+    return;
+  }
+  returnToTitle();
+  if(window.opener) window.close();
+  else showDialog('게임 종료','현재 게임을 종료했습니다. 브라우저 탭을 닫을 수 있습니다.',[['닫기',closeDialog]]);
+};
+$('settingsSound').onchange=event=>{
+  $('sound').checked=event.target.checked;
+  $('sound').onchange(event);
+};
+settingsDialog.addEventListener('close',()=>mark());
 $('draw').onclick=draw;
 $('place').onclick=()=>placeReward(game.selected,rewardForPlacement());
 $('wave').onclick=toggleWave;
@@ -2481,8 +2594,13 @@ $('sound').onchange=event=>{profile.sound=event.target.checked;save();if(profile
 document.addEventListener('pointerdown',activateAudio);
 document.addEventListener('keydown',activateAudio);
 document.addEventListener('keydown',event=>{
-  if (event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
-      !$('home').hidden || $('dialog').open || event.target.closest?.('input,select,textarea,[contenteditable]')) return;
+  if(event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || !$('home').hidden) return;
+  if(event.code==='Escape') {
+    event.preventDefault();
+    toggleSettings();
+    return;
+  }
+  if(modalOpen() || event.target.closest?.('input,select,textarea,[contenteditable]')) return;
   switch(event.code) {
     case 'KeyQ': draw(); break;
     case 'KeyW': placeReward(game.selected,rewardForPlacement()); break;
@@ -2512,6 +2630,7 @@ const specialOdds=document.createElement('li');
 specialOdds.textContent='특수 악마 당첨 시 세 계열 동일 확률 · 1성 15% / 2성 30% / 3성 55%';
 $('gambleOdds').append(specialOdds);
 for(let star=1;star<=maxStar;star++) for(let identity=0;identity<identityCount(star);identity++) {
+  if(star===4 && !fourthRankFamilies.includes(identity)) continue;
   const option=document.createElement('option');
   option.value=identity+':'+star;
   option.textContent=unitName(recipeTower(star,identity));
@@ -2531,17 +2650,19 @@ function frame(now) {
   const elapsed=(now-(last||now))/1000;
   const dt=Math.min(.09,elapsed);
   last=now;
-  if($('home').hidden && !document.hidden && !game.bossFall && !game.paused && !$('dialog').open && ['ready','wave'].includes(game.phase))
+  if($('home').hidden && !document.hidden && !game.bossFall && !game.paused && !modalOpen() && ['ready','wave'].includes(game.phase))
     game.played+=Math.min(elapsed,.35);
   let battleNow=now;
-  if(game.bossFall) {
+  if(settingsDialog.open) {
+    frameTime=0;
+  } else if(game.bossFall) {
     const fall=game.bossFall;
     fall.startedAt ??= now;
     battleNow=fall.startedAt;
     fall.age+=dt;
     frameTime=0;
     if(fall.age>=fall.duration) {
-      game.bossFall=null;
+      game.bossFall=game.pendingBossFalls.shift() ?? null;
       mark();
     }
   } else {
@@ -2558,7 +2679,7 @@ function frame(now) {
   const countdown=Math.ceil(game.autoTime);
   if(countdown!==lastCountdown) {dirty=true;lastCountdown=countdown;}
   if(dirty) {renderUI();updateTowerTooltip();dirty=false;}
-  if ($('home').hidden && now-lastPaint>=31) {
+  if ($('home').hidden && !settingsDialog.open && now-lastPaint>=31) {
     paintBoard(battleNow);paintExpedition(battleNow);lastPaint=now;
   }
   requestAnimationFrame(frame);

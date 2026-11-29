@@ -8,7 +8,7 @@
   <script src="assets/demon-sprites.js" defer></script>
   <script src="assets/angel-sprites.js" defer></script>
   <script src="assets/demon-attack-sprites.js?v=1" defer></script>
-  <script src="game.js?v=17" defer></script>
+  <script src="game.js?v=18" defer></script>
 </head>
 <body>
   <section id="home" class="home">
@@ -39,6 +39,7 @@
     <section class="battle" aria-label="전투">
       <div class="controls">
         <button id="wave" class="primary">웨이브 시작</button>
+        <button id="pauseMenu" aria-keyshortcuts="Escape">설정 · Esc</button>
         <button id="researchSkill" hidden aria-keyshortcuts="H">공허 파동 · H</button>
         <label><input type="checkbox" id="auto"> 자동 시작</label>
         <label>속도 <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
@@ -68,5 +69,12 @@
     </section>
   </main>
   <dialog id="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div></dialog>
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle">게임 설정</h2>
+    <button id="resumeGame" autofocus>게임 재개</button>
+    <label class="settings-sound"><input type="checkbox" id="settingsSound"> 공격 효과음</label>
+    <button id="returnHome">메인 화면으로</button>
+    <button id="exitGame">게임 나가기</button>
+  </dialog>
 </body>
 </html>

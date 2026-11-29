@@ -146,6 +146,10 @@ internal sealed class GameWindow : Form
             browser.Settings.IsZoomControlEnabled = false;
             browser.NavigationStarting += (sender, args) => args.Cancel = args.Uri != Program.GameUrl;
             browser.NewWindowRequested += (sender, args) => args.Handled = true;
+            browser.WebMessageReceived += (sender, args) =>
+            {
+                if (args.Source == Program.GameUrl && args.TryGetWebMessageAsString() == "exit-game") Close();
+            };
             browser.NavigationCompleted += async (sender, args) =>
             {
                 try
@@ -229,11 +233,12 @@ internal sealed class GameWindow : Form
             game.round=50;startWave();game.bossTime=.01;
             const points=profile.essence;
             step(1/30);
-            if(game.round!==51 || game.phase!=='wave' || profile.essence!==points || document.getElementById('dialog').open)
+            if(game.phase!=='relic' || !claimReward() || game.round!==51 || game.phase!=='wave' ||
+                profile.essence!==points || document.getElementById('dialog').open)
                 return 'timeout automatic wave';
             beginGame();
             game.round=150;startWave();game.bossTime=.01;step(1/30);
-            if(game.phase!=='over' || profile.runs[0].result!=='timeout' || profile.essence!==points) return 'timeout final record';
+            if(game.phase!=='relic' || !claimReward() || game.phase!=='over' || profile.runs[0].result!=='timeout' || profile.essence!==points) return 'timeout final record';
             beginGame();
             queueMission(0);
             if(!game.active[0].queued || activeMissions.length!==7) return 'manual mission queue';
@@ -413,14 +418,14 @@ internal sealed class GameWindow : Form
             if (game.skillPreview?.range !== 'attack') return 'skill range switch';
             document.getElementById('summonPanel').open = true;
             if (document.getElementById('towerPanel').open) return 'exclusive panels';
-            if (recipeButtons.get(5).filter(Boolean).length !== 6 || recipeButtons.get(6).length !== 8 ||
+            if (recipeButtons.has(5) || recipeButtons.get(6).length !== 8 ||
                 recipeButtons.get(7).length !== 9) return 'regular and special recipes';
-            game.board[1]=recipeTower(4,5);game.board[2]=recipeTower(4,5);
+            game.board[1]=recipeTower(4,0);game.board[2]=recipeTower(4,0);
             chooseCell(1);press('KeyR');chooseCell(2);
-            if(game.board[1]?.star!==5 || game.board[1]?.identity!==5 || game.board[2]) return 'ordinary five-star merge';
+            if(game.board[1]?.star!==4 || game.board[2]?.star!==4 || game.mergeSource!==null) return 'five-star merge disabled';
             for(let identity=0;identity<sins.length;identity++)
                 if(!requirements(7,identity).some(([rank,material])=>rank===6 && material===identity)) return 'sin ancestry';
-            for (const [star,role] of [[5,families.length],[6,0],[7,0],[7,6]]) {
+            for (const [star,role] of [[6,0],[7,0],[7,6]]) {
                 const {row,progress,materials} = recipeButtons.get(star)[role];
                 if (!row.querySelector('canvas') || row.classList.contains('crafted')) return 'initial silhouette';
                 const needs = requirements(star,role);
@@ -465,7 +470,7 @@ internal sealed class GameWindow : Form
             chooseCell(12);
             Math.random=()=>.999;
             draw();Math.random=originalRandom;
-            if(game.board[12]?.star!==5 || game.board[12]?.identity!==10) return 'late five-star random draw';
+            if(game.board[12]?.star!==3 || game.board[12]?.identity!==10) return 'late three-star random draw';
             const swift={type:'swift',slow:0};
             const speed=enemySpeed(swift,150);
             if(speed>6.15 || speed<=enemySpeed(swift,1)) return 'progressive speed cap';
