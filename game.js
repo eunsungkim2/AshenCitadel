@@ -49,12 +49,14 @@ function roleFor(star,identity) {
   return identity<families.length?families[identity].role:identity-families.length;
 }
 const fourthRankFamilies=[0,1,2,3,4,10];
+const fifthRankPromotions={0:0,1:12,2:13,3:14,4:15,5:5,10:16};
+const promotionIdentity=unit=>unit.star===4?fifthRankPromotions[unit.identity]:unit.identity;
 function canPair(unit) {
-  if(!unit || unit.locked || unit.star>=4 || !rosterIds(unit.star).includes(unit.identity)) return false;
-  return rosterIds(unit.star+1).includes(unit.identity);
+  if(!unit || unit.locked || unit.star>=5 || !rosterIds(unit.star).includes(unit.identity)) return false;
+  return rosterIds(unit.star+1).includes(promotionIdentity(unit));
 }
 function pairResult(unit) {
-  return recipeTower(unit.star+1,unit.identity);
+  return recipeTower(unit.star+1,promotionIdentity(unit));
 }
 const points = [[.3,0],[.3,4],[11.7,4],[11.7,.3],[7.85,.3],[7.85,11.7],[11.65,11.7],[11.65,7.85],[.35,7.85],[.35,11.65],[4,11.65],[4,0]];
 const segments = points.slice(1).map(([x,y], i) => {
@@ -465,7 +467,7 @@ function recipeSlots(star,role,inventory=game.board) {
   });
 }
 function canCraftUnit(star,identity) {
-  return star!==5 && rosterIds(star).includes(identity) && (star<6 || ownedUnitCount(star,identity)===0);
+  return rosterIds(star).includes(identity) && (star<6 || ownedUnitCount(star,identity)===0);
 }
 function recipeMatch(star,role) {
   if(star<6 || !canCraftUnit(star,role)) return null;
@@ -812,10 +814,14 @@ const eventChallenges=[
   {name:'망각의 거인',round:95,hp:64000,gold:112},
   {name:'심연의 옥좌',round:125,hp:110000,gold:139}
 ].map(boss=>({...boss,hp:boss.hp*enemyHealthMultiplier}));
+function activeExpeditionBoss() {
+  const boss=eventChallenges[game.expedition.index];
+  return boss && game.round>=boss.round?boss:null;
+}
 function sendExpedition() {
-  const zone=game.expedition, boss=eventChallenges[zone.index];
+  const zone=game.expedition, boss=activeExpeditionBoss();
   const unit=game.board[game.selected];
-  if(!canCombine() || zone.unit || !boss || game.round<boss.round || !unit) return;
+  if(!canCombine() || zone.unit || !boss || !unit) return;
   zone.slot=game.selected;zone.unit=unit;zone.wait=0;zone.attack=null;
   game.board[zone.slot]=null;
   game.mergeSource=null;game.mergeOverview=false;game.moving=false;
@@ -830,8 +836,8 @@ function recallExpedition() {
   checkFormations();mark('파견 악마가 원래 발판으로 돌아왔습니다.');
 }
 function stepExpedition(dt) {
-  const zone=game.expedition, boss=eventChallenges[zone.index], unit=zone.unit;
-  if(game.phase!=='wave' || !unit || !boss || game.round<boss.round) return;
+  const zone=game.expedition, boss=activeExpeditionBoss(), unit=zone.unit;
+  if(game.phase!=='wave' || !unit || !boss) return;
   recordEncounter('event:'+zone.index);
   zone.wait-=dt;
   if(zone.wait>0) return;
@@ -848,6 +854,8 @@ function stepExpedition(dt) {
     const legacyReward=recordLegacyDefeat();
     zone.index++;
     zone.hp=eventChallenges[zone.index]?.hp ?? 0;
+    zone.attack=null;
+    zone.wait=0;
     mark(boss.name+' 격파 · 영혼 '+souls+' 획득 · '+legacyReward);
   } else mark();
 }
@@ -1399,7 +1407,7 @@ function renderUI() {
     eventBoss.name+' · '+eventBoss.round+'라운드 해금':
     eventBoss.name+' · 체력 '+Math.ceil(zone.hp).toLocaleString('ko-KR')+'/'+eventBoss.hp.toLocaleString('ko-KR')+' · 보상 영혼 '+Math.floor(eventBoss.gold/combatSoulDivisor)+
     (game.phase!=='wave'?' · 웨이브 중 전투':'');
-  $('sendEvent').disabled=!canCombine() || !!zone.unit || !selected || !eventBoss || game.round<eventBoss.round;
+  $('sendEvent').disabled=!canCombine() || !!zone.unit || !selected || !activeExpeditionBoss();
   $('recallEvent').disabled=!canCombine() || !zone.unit;
   const ticketUI=$('tickets');
   if(ticketUI.dataset.state!==game.tickets.join(',')+':'+canCombine()) {
@@ -2442,7 +2450,7 @@ arenaCanvas.width=168*sceneResolution;arenaCanvas.height=88*sceneResolution;
 const arena=arenaCanvas.getContext('2d');
 arena.scale(sceneResolution,sceneResolution);
 function paintExpedition(now) {
-  const zone=game.expedition, boss=eventChallenges[zone.index];
+  const zone=game.expedition, boss=activeExpeditionBoss();
   arena.fillStyle='#21172b';arena.fillRect(0,0,168,88);
   arena.fillStyle='#50355e';arena.fillRect(9,70,150,3);
   if(boss) {
@@ -2451,7 +2459,7 @@ function paintExpedition(now) {
     arena.fillStyle='#ff859d';arena.fillRect(99,13,Math.round(zone.hp/boss.hp*51),4);
   }
   if(zone.unit) paintCombatDemon(arena,zone.unit,47,72,zone.attack,now,76,-30);
-  if(zone.attack) {
+  if(boss && zone.attack) {
     const age=effectAge(zone.attack);
     paintDemonAttack(arena,47,72,123,42,zone.attack);
     if(age>.22) paintSkillImpact(arena,123,42,zone.attack,(age-.22)/.78,22);

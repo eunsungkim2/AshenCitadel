@@ -422,7 +422,7 @@ internal sealed class GameWindow : Form
                 recipeButtons.get(7).length !== 9) return 'regular and special recipes';
             game.board[1]=recipeTower(4,0);game.board[2]=recipeTower(4,0);
             chooseCell(1);press('KeyR');chooseCell(2);
-            if(game.board[1]?.star!==4 || game.board[2]?.star!==4 || game.mergeSource!==null) return 'five-star merge disabled';
+            if(game.board[1]?.star!==5 || game.board[1]?.identity!==0 || game.board[2] || game.mergeSource!==null) return 'five-star pair merge';
             for(let identity=0;identity<sins.length;identity++)
                 if(!requirements(7,identity).some(([rank,material])=>rank===6 && material===identity)) return 'sin ancestry';
             for (const [star,role] of [[6,0],[7,0],[7,6]]) {
