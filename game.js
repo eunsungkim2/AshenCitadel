@@ -64,6 +64,7 @@ const roundMinimum=40;
 const minimumBossDuration=28;
 const bossWaveSize=2;
 const combatSoulDivisor=2;
+const waveSoulsPerKill=.5;
 const difficultyNames=['이지','노말','하드'];
 const difficultyIndex=round=>Math.floor((round-1)/50);
 const enemyTypes={
@@ -117,7 +118,7 @@ function wavePlan(round) {
 const skills = {
   slow: { factor:.70, duration:1.2 },
   stun: { base:.20, perStar:.04, legacy:.03, duration:.46, bossDuration:.22 },
-  income: { ticksPerSoul:8, ticksPerKill:3 },
+  income: { ticksPerSoul:8, ticksPerSummonedMission:3 },
   curse: { radius:2, allyMultiplier:1.14, enemyMultiplier:1.16, duration:1.6 }
 };
 const eliteSkills = [
@@ -1124,7 +1125,9 @@ function step(dt) {
       const bounty=enemy.boss || enemy.mission?Math.max(0,...earners.map(({unit})=>eliteBonus(unit))):0;
       if (bonus) game.shots.push({to:{x:enemy.x,y:enemy.y},role:3,effect:'income',
         star:Math.max(...earners.map(({unit})=>unit.star)),time:.32});
-      game.incomeTicks+=skills.income.ticksPerKill+bonus+bounty+relicRank(1)+relicRank(3);
+      if(enemy.challenge===undefined) game.gold+=waveSoulsPerKill;
+      else game.incomeTicks+=skills.income.ticksPerSummonedMission;
+      game.incomeTicks+=bonus+bounty+relicRank(1)+relicRank(3);
       const ticksPerSoul=skills.income.ticksPerSoul*combatSoulDivisor;
       game.gold+=Math.floor(game.incomeTicks/ticksPerSoul);
       game.incomeTicks%=ticksPerSoul;
