@@ -252,14 +252,9 @@ function reset() {
 }
 function mark(text) { if (text) game.text=text; dirty=true; }
 function odds() {
-  const round=game.round;
-  if (round<6) return [100,0,0,0,0];
-  if (round<12) return [85,15,0,0,0];
-  if (round<23) return [67,26,7,0,0];
-  if (round<40) return [50,30,16,4,0];
-  if (round<65) return [35,30,22,11,2];
-  if (round<100) return [27,28,25,15,5];
-  return [23,25,25,18,9];
+  if(game.round<=50) return [90,7,3];
+  if(game.round<=100) return [80,16,4];
+  return [70,24,6];
 }
 function recordAcquisition(unit) {
   const key=recipeKey(unit.star,unit.identity);
@@ -341,12 +336,6 @@ function ownedUnitCount(star,identity) {
   const matches=unit=>unit?.star===star && unit.identity===identity;
   return game.board.filter(matches).length+game.reserve.filter(matches).length+Number(matches(game.expedition.unit));
 }
-function randomDrawIdentity(star) {
-  if(star<4) return roll(families.length);
-  const weights=families.map((_,identity)=>2**-ownedUnitCount(star,identity));
-  let value=Math.random()*weights.reduce((total,weight)=>total+weight,0);
-  return weights.findIndex(weight=>(value-=weight)<0);
-}
 function draw() {
   if (!canDraw()) return;
   if (game.reserve.length) {
@@ -355,7 +344,7 @@ function draw() {
   }
   let value=roll(100);
   const star=odds().findIndex(probability=>(value-=probability)<0)+1;
-  const unit=recipeTower(star,randomDrawIdentity(star));
+  const unit=recipeTower(star,roll(families.length));
   unit.spent=drawPrice;
   game.gold-=drawPrice;
   game.runStarted=true;
@@ -1235,7 +1224,7 @@ function renderUI() {
   $('draw').disabled=!canDraw();
   const emptySelected=game.selected!==game.expedition.slot && game.board[game.selected]===null;
   $('drawHint').textContent=emptySelected?'선택한 발판에 즉시 소환합니다.':'빈 발판을 먼저 선택하세요.';
-  $('odds').textContent=odds().map((rate,i)=>i+1+'성 '+rate+'%').join(' / ')+' · 4~5성은 같은 악마 보유 수에 따라 개별 확률 감소';
+  $('odds').textContent=odds().map((rate,i)=>i+1+'성 '+rate+'%').join(' / ')+' · 4~5성 등장 확률 0%';
   const reserve=$('reserve');
   reserve.className='chips';
   reserve.replaceChildren(...game.reserve.map(unit=>button(unitName(unit),()=>{
