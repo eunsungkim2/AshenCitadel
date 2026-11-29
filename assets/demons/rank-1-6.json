@@ -31,36 +31,6 @@
   },
   {
     "star": 1,
-    "identity": 5,
-    "name": "불씨 임프 1성",
-    "file": "rank-1/1-5.png"
-  },
-  {
-    "star": 1,
-    "identity": 6,
-    "name": "안개귀 1성",
-    "file": "rank-1/1-6.png"
-  },
-  {
-    "star": 1,
-    "identity": 7,
-    "name": "전류귀 1성",
-    "file": "rank-1/1-7.png"
-  },
-  {
-    "star": 1,
-    "identity": 8,
-    "name": "주화 임프 1성",
-    "file": "rank-1/1-8.png"
-  },
-  {
-    "star": 1,
-    "identity": 9,
-    "name": "주술 임프 1성",
-    "file": "rank-1/1-9.png"
-  },
-  {
-    "star": 1,
     "identity": 10,
     "name": "균열귀 1성",
     "file": "rank-1/1-10.png"
@@ -70,18 +40,6 @@
     "identity": 11,
     "name": "공허의 파편 1성",
     "file": "rank-1/1-11.png"
-  },
-  {
-    "star": 1,
-    "identity": 12,
-    "name": "심연 추적자 1성",
-    "file": "rank-1/1-12.png"
-  },
-  {
-    "star": 1,
-    "identity": 13,
-    "name": "망각의 사도 1성",
-    "file": "rank-1/1-13.png"
   },
   {
     "star": 2,
@@ -115,36 +73,6 @@
   },
   {
     "star": 2,
-    "identity": 5,
-    "name": "용암 발톱 2성",
-    "file": "rank-2/2-5.png"
-  },
-  {
-    "star": 2,
-    "identity": 6,
-    "name": "안개의 추적자 2성",
-    "file": "rank-2/2-6.png"
-  },
-  {
-    "star": 2,
-    "identity": 7,
-    "name": "번개의 망령 2성",
-    "file": "rank-2/2-7.png"
-  },
-  {
-    "star": 2,
-    "identity": 8,
-    "name": "황금 감시자 2성",
-    "file": "rank-2/2-8.png"
-  },
-  {
-    "star": 2,
-    "identity": 9,
-    "name": "혼령 사제 2성",
-    "file": "rank-2/2-9.png"
-  },
-  {
-    "star": 2,
     "identity": 10,
     "name": "균열술사 2성",
     "file": "rank-2/2-10.png"
@@ -160,12 +88,6 @@
     "identity": 12,
     "name": "심연 추적자 2성",
     "file": "rank-2/2-12.png"
-  },
-  {
-    "star": 2,
-    "identity": 13,
-    "name": "망각의 사도 2성",
-    "file": "rank-2/2-13.png"
   },
   {
     "star": 3,
@@ -205,45 +127,9 @@
   },
   {
     "star": 3,
-    "identity": 6,
-    "name": "백무 수호자 3성",
-    "file": "rank-3/3-6.png"
-  },
-  {
-    "star": 3,
-    "identity": 7,
-    "name": "감전 사냥꾼 3성",
-    "file": "rank-3/3-7.png"
-  },
-  {
-    "star": 3,
-    "identity": 8,
-    "name": "보물 약탈자 3성",
-    "file": "rank-3/3-8.png"
-  },
-  {
-    "star": 3,
-    "identity": 9,
-    "name": "몽환의 무녀 3성",
-    "file": "rank-3/3-9.png"
-  },
-  {
-    "star": 3,
     "identity": 10,
     "name": "공명 파수꾼 3성",
     "file": "rank-3/3-10.png"
-  },
-  {
-    "star": 3,
-    "identity": 11,
-    "name": "공허의 파편 3성",
-    "file": "rank-3/3-11.png"
-  },
-  {
-    "star": 3,
-    "identity": 12,
-    "name": "심연 추적자 3성",
-    "file": "rank-3/3-12.png"
   },
   {
     "star": 3,
@@ -289,30 +175,6 @@
   },
   {
     "star": 4,
-    "identity": 6,
-    "name": "결빙 기사 4성",
-    "file": "rank-4/4-6.png"
-  },
-  {
-    "star": 4,
-    "identity": 7,
-    "name": "뇌광 기사 4성",
-    "file": "rank-4/4-7.png"
-  },
-  {
-    "star": 4,
-    "identity": 8,
-    "name": "금고 관리인 4성",
-    "file": "rank-4/4-8.png"
-  },
-  {
-    "star": 4,
-    "identity": 9,
-    "name": "심연의 주술사 4성",
-    "file": "rank-4/4-9.png"
-  },
-  {
-    "star": 4,
     "identity": 10,
     "name": "균열의 대행자 4성",
     "file": "rank-4/4-10.png"
@@ -325,69 +187,9 @@
   },
   {
     "star": 5,
-    "identity": 1,
-    "name": "서리의 지배자 5성",
-    "file": "rank-5/5-1.png"
-  },
-  {
-    "star": 5,
-    "identity": 2,
-    "name": "뇌옥의 우두머리 5성",
-    "file": "rank-5/5-2.png"
-  },
-  {
-    "star": 5,
-    "identity": 3,
-    "name": "황금의 총독 5성",
-    "file": "rank-5/5-3.png"
-  },
-  {
-    "star": 5,
-    "identity": 4,
-    "name": "황혼의 대사제 5성",
-    "file": "rank-5/5-4.png"
-  },
-  {
-    "star": 5,
     "identity": 5,
     "name": "홍련 집행관 5성",
     "file": "rank-5/5-5.png"
-  },
-  {
-    "star": 5,
-    "identity": 6,
-    "name": "빙하의 사령관 5성",
-    "file": "rank-5/5-6.png"
-  },
-  {
-    "star": 5,
-    "identity": 7,
-    "name": "검은 뇌광 5성",
-    "file": "rank-5/5-7.png"
-  },
-  {
-    "star": 5,
-    "identity": 8,
-    "name": "황금 계약자 5성",
-    "file": "rank-5/5-8.png"
-  },
-  {
-    "star": 5,
-    "identity": 9,
-    "name": "꿈의 계약자 5성",
-    "file": "rank-5/5-9.png"
-  },
-  {
-    "star": 5,
-    "identity": 10,
-    "name": "균열 지휘관 5성",
-    "file": "rank-5/5-10.png"
-  },
-  {
-    "star": 5,
-    "identity": 11,
-    "name": "지옥 불꽃의 검 5성",
-    "file": "rank-5/5-11.png"
   },
   {
     "star": 5,

@@ -271,7 +271,7 @@ internal sealed class GameWindow : Form
             if(game.expedition.index!==1 || profile.essence!==points+1) return 'expedition boss reward';
             pressExtra('KeyG');
             if(!game.board[0] || game.expedition.unit) return 'expedition recall';
-            for(const star of [1,2,3]) for(let id=0;id<families.length;id++) recordAcquisition(recipeTower(star,id));
+            for(const star of [1,2,3]) for(const id of regularRoster[star-1]) recordAcquisition(recipeTower(star,id));
             if(game.tickets[1]!==2 || game.tickets[2]!==1 || game.tickets[3]!==1) return 'passive collections';
             game.board[1]=recipeTower(4,0);game.board[2]=recipeTower(3,1);
             const beforeFormation=game.gold;
@@ -470,7 +470,7 @@ internal sealed class GameWindow : Form
             chooseCell(12);
             Math.random=()=>.999;
             draw();Math.random=originalRandom;
-            if(game.board[12]?.star!==3 || game.board[12]?.identity!==10) return 'late three-star random draw';
+            if(game.board[12]?.star!==3 || game.board[12]?.identity!==regularRoster[2].at(-1)) return 'late three-star random draw';
             const swift={type:'swift',slow:0};
             const speed=enemySpeed(swift,150);
             if(speed>6.15 || speed<=enemySpeed(swift,1)) return 'progressive speed cap';
@@ -515,7 +515,7 @@ internal sealed class GameWindow : Form
             codex.value = '2:7';
             codex.dispatchEvent(new Event('change'));
             const portraits = new Set();
-            for (let star = 1; star <= maxStar; star++) for (let identity=0; identity<identityCount(star); identity++) {
+            for (let star = 1; star <= maxStar; star++) for (const identity of rosterIds(star)) {
                 const portrait = document.createElement('canvas');
                 portrait.width = 48; portrait.height = 48;
                 drawDemon(portrait.getContext('2d'), recipeTower(star,identity), 24, 41, 2);

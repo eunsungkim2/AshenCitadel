@@ -31,25 +31,30 @@ const forgedFives=['지옥 불꽃의 검','서리 심장의 기사','폭풍의 �
 const sixNames=['분노의 집행관','나태의 수호자','교만의 전령','탐욕의 집사','색욕의 사제','폭식의 포식자','질투의 망령'];
 const sinFamilies=[0,1,2,3,4,8,10];
 const specialLineages=[
-  {base:'공허의 파편',result:'공허 군주 녹스',materials:[[3,0],[2,1],[1,3]],palette:['#c285fe','#483685','#e0ffe9','#96bfb3']},
-  {base:'심연 추적자',result:'공허의 왕 오블리비온',materials:[[4,0],[3,2],[2,3]],palette:['#e78cd5','#5f306f','#ffe1fa','#b592b5']},
-  {base:'망각의 사도',result:'망각의 여왕 모르가',materials:[[4,4],[3,1],[2,2]],palette:['#8de3ca','#335979','#effff1','#80a4c3']}
+  {base:'공허의 파편',recruitRole:4,result:'공허 군주 녹스',materials:[[3,0],[2,1],[1,3]],palette:['#c285fe','#483685','#e0ffe9','#96bfb3']},
+  {base:'심연 추적자',recruitRole:0,result:'공허의 왕 오블리비온',materials:[[4,0],[3,2],[2,3]],palette:['#e78cd5','#5f306f','#ffe1fa','#b592b5']},
+  {base:'망각의 사도',recruitRole:5,result:'망각의 여왕 모르가',materials:[[4,4],[3,1],[2,2]],palette:['#8de3ca','#335979','#effff1','#80a4c3']}
 ];
 const specialIdentity=star=>star<=4?families.length:star===5?families.length+forgedFives.length:sins.length;
-const identityCount=star=>specialIdentity(star)+(star<=3?3:star===6?1:star===7?2:0);
-const isSpecial=(star,identity)=>identity>=specialIdentity(star) && identity<identityCount(star);
+const rosterIds=star=>bundledDemonRoster[star-1] ?? [];
+const regularRoster=Array.from({length:3},(_,i)=>rosterIds(i+1).filter(id=>id<families.length));
+const specialRoster=Array.from({length:3},(_,i)=>rosterIds(i+1).filter(id=>id>=families.length));
+const isSpecial=(star,identity)=>identity>=specialIdentity(star) && rosterIds(star).includes(identity);
 const lineageIndex=(star,identity)=>identity-specialIdentity(star)+(star===7?1:0);
 const lineageFor=(star,identity)=>specialLineages[lineageIndex(star,identity)];
 const maxStar=7;
-const roleFor=(star,identity)=>isSpecial(star,identity)?0:star>=6?sins[identity].role:
-  identity<families.length?families[identity].role:identity-families.length;
+function roleFor(star,identity) {
+  if(isSpecial(star,identity)) return star<=3?lineageFor(star,identity).recruitRole:0;
+  if(star>=6) return sins[identity].role;
+  return identity<families.length?families[identity].role:identity-families.length;
+}
 const fourthRankFamilies=[0,1,2,3,4,10];
-const fourthRankFamily=identity=>fourthRankFamilies[families[identity].role];
 function canPair(unit) {
-  return Boolean(unit && !unit.locked && unit.star<4 && (isSpecial(unit.star,unit.identity)?unit.star<3:unit.identity<families.length));
+  if(!unit || unit.locked || unit.star>=4 || !rosterIds(unit.star).includes(unit.identity)) return false;
+  return rosterIds(unit.star+1).includes(unit.identity);
 }
 function pairResult(unit) {
-  return recipeTower(unit.star+1,unit.star===3?fourthRankFamily(unit.identity):unit.identity);
+  return recipeTower(unit.star+1,unit.identity);
 }
 const points = [[.3,0],[.3,4],[11.7,4],[11.7,.3],[7.85,.3],[7.85,11.7],[11.65,11.7],[11.65,7.85],[.35,7.85],[.35,11.65],[4,11.65],[4,0]];
 const segments = points.slice(1).map(([x,y], i) => {
@@ -253,7 +258,7 @@ function reset() {
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
     active:activeMissions.map(()=>({auto:false,queued:0,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
-    tickets:[0,0,0,0], gambleResult:'',
+    tickets:[0,0,0,0,0,0], gambleResult:'',
     plan:wavePlan(1), text:'전장의 빈 발판을 선택한 뒤 랜덤 소환을 누르세요.'
   };
   $('speed').value = '1';
@@ -269,11 +274,11 @@ function recordAcquisition(unit) {
   const key=recipeKey(unit.star,unit.identity);
   if(!discovered.has(key)) {discovered.add(key);profile.discovered=[...discovered];save();}
   const seen=game.seen[unit.star];
-  if(!seen || isSpecial(unit.star,unit.identity) || seen.has(unit.identity)) return;
+  if(!seen || !regularRoster[unit.star-1].includes(unit.identity) || seen.has(unit.identity)) return;
   seen.add(unit.identity);
   if(unit.star===1 && seen.size===1) {game.gold+=20;awardTicket(1);}
   if(unit.star===1 && seen.size===5) game.gold+=40;
-  if(seen.size===families.length) {
+  if(seen.size===regularRoster[unit.star-1].length) {
     if(unit.star===1) game.gold+=80;
     awardTicket(unit.star);
     mark(unit.star+'성 정규 악마 전종 수집 · '+unit.star+'성 선택권 획득');
@@ -306,8 +311,9 @@ function recordEncounter(key) {
 }
 function openTicket(star) {
   if(!canCombine() || !game.tickets[star]) return;
-  showDialog(star+'성 선택권','받을 정규 악마 한 기를 선택하세요.',[
-    ...families.map((_,identity)=>[title(identity,star),()=>{
+  const choices=star===5?rosterIds(star):regularRoster[star-1];
+  showDialog(star+'성 선택권','받을 악마 한 기를 선택하세요.',[
+    ...choices.map(identity=>[title(identity,star),()=>{
       if(!game.tickets[star]) return;
       game.tickets[star]--;
       game.runStarted=true;
@@ -329,7 +335,7 @@ function gamble() {
   if(prize.special) {
     const tierRoll=roll(100);
     const tier=tierRoll<15?1:tierRoll<45?2:3;
-    const unit=recipeTower(tier,specialIdentity(tier)+roll(specialLineages.length));
+    const unit=recipeTower(tier,specialRoster[tier-1][roll(specialRoster[tier-1].length)]);
     addUnit(unit);
     label='특수 악마 · '+unitName(unit);
   } else if(prize.ticket) awardTicket(prize.ticket);
@@ -354,7 +360,8 @@ function draw() {
   }
   let value=roll(100);
   const star=odds().findIndex(probability=>(value-=probability)<0)+1;
-  const unit=recipeTower(star,roll(families.length));
+  const pool=regularRoster[star-1];
+  const unit=recipeTower(star,pool[roll(pool.length)]);
   unit.spent=drawPrice;
   game.gold-=drawPrice;
   game.runStarted=true;
@@ -442,8 +449,11 @@ function requirements(star,identity) {
     return [base,...(lineage===1?[[6,0],[4,0]]:[[6,6],[4,4]])];
   }
   const family=sinFamilies[identity], role=sins[identity].role;
-  if(star===6) return [[4,fourthRankFamily(family)],[4,fourthRankFamilies[role]],[3,family]];
-  return [[6,identity],[4,fourthRankFamilies[role]],[4,fourthRankFamily(family)]];
+  if(star===6) {
+    if(identity===5) return [[4,3],[4,5],[3,5]];
+    return [[4,fourthRankFamilies[role]],[4,fourthRankFamilies[role]],[3,family]];
+  }
+  return [[6,identity],[4,fourthRankFamilies[role]],[4,identity===5?5:family]];
 }
 function recipeSlots(star,role,inventory=game.board) {
   const used=new Set();
@@ -455,7 +465,7 @@ function recipeSlots(star,role,inventory=game.board) {
   });
 }
 function canCraftUnit(star,identity) {
-  return star!==5 && (star<6 || ownedUnitCount(star,identity)===0);
+  return star!==5 && rosterIds(star).includes(identity) && (star<6 || ownedUnitCount(star,identity)===0);
 }
 function recipeMatch(star,role) {
   if(star<6 || !canCraftUnit(star,role)) return null;
@@ -953,6 +963,7 @@ function offerRelics(round,finish) {
     const gold=base+tier*7;
     candidates.push({gold,weight,value,label:'영혼 '+Math.floor((gold+game.soulRemainder)/combatSoulDivisor),effect:'즉시 지급'});
   }
+  if(round>=20) candidates.push({star:5,weight:5,value:'gold',label:'5성 악마 선택권',effect:'원하는 5성 악마 한 기 선택'});
   for(const [star,weight,value] of [[1,10,'bronze'],[2,7,'silver'],[3,4,'gold']]) {
     candidates.push({star,weight,value,label:star+'성 선택권',effect:'원하는 정규 악마 한 기 선택'});
   }
@@ -1189,8 +1200,7 @@ function renderRecipes() {
     summary.textContent=star+'성 조합';
     details.append(summary);
     const entries=[];
-    const count=identityCount(star);
-    for(let identity=0;identity<count;identity++) {
+    for(const identity of rosterIds(star)) {
       const row=document.createElement('div');
       row.className='recipe-row';
       const portrait=document.createElement('canvas');
@@ -1375,7 +1385,7 @@ function renderUI() {
   if(passive.dataset.state!==passiveState) {
     passive.dataset.state=passiveState;
     const documents=['첫 정규 1성 소환 '+(game.seen[1].size?'완료':'0/1')+' · 1성 선택권',
-      ...[1,2,3].map(star=>star+'성 정규 악마 수집 '+game.seen[star].size+'/'+families.length+' · '+star+'성 선택권'),
+      ...[1,2,3].map(star=>star+'성 정규 악마 수집 '+game.seen[star].size+'/'+regularRoster[star-1].length+' · '+star+'성 선택권'),
       ...formationMissions.map(({name,units,gold},i)=>name+' · '+units.map(([star,id])=>title(id,star)+' '+star+'성').join(' + ')+
         ' 동시 배치 · 영혼 '+gold+(game.passiveDone.has(i)?' · 완료':'')),
       '정기 미션 몬스터 '+game.missionKills+'회 처치'];
@@ -1394,7 +1404,7 @@ function renderUI() {
   const ticketUI=$('tickets');
   if(ticketUI.dataset.state!==game.tickets.join(',')+':'+canCombine()) {
     ticketUI.dataset.state=game.tickets.join(',')+':'+canCombine();
-    ticketUI.replaceChildren(...[1,2,3].map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
+    ticketUI.replaceChildren(...[1,2,3,5].filter(star=>star!==5 || game.tickets[star]>0).map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
       !canCombine() || game.tickets[star]===0)));
   }
   $('gamble').disabled=!canGamble();
@@ -1476,7 +1486,8 @@ async function loadUnitSprites() {
     decodeSprites(bundledDemonAttackSprites,demonAttackImages)]);
   const angelKeys=['normal','swift','tank','swarm','mission',
     ...bossPatterns.map((_,i)=>'boss:'+i),...activeMissions.map((_,i)=>'quest:'+i),...eventChallenges.map((_,i)=>'event:'+i)];
-  if(demonImages.size!==Array.from({length:maxStar},(_,i)=>identityCount(i+1)).reduce((sum,n)=>sum+n,0) ||
+  const demonKeys=bundledDemonRoster.flatMap((ids,i)=>ids.map(id=>recipeKey(i+1,id)));
+  if(demonImages.size!==demonKeys.length || demonKeys.some(key=>!demonImages.has(key)) ||
       angelKeys.some(key=>!angelImages.has(key))) throw new Error('Incomplete unit sprite bundle');
   delete $('enemyCodex').dataset.count;
   for(const entries of recipeButtons.values()) entries.forEach(entry=>entry.paintPortrait());
@@ -2630,10 +2641,9 @@ for(const {label,weight} of gambleTable) {
   $('gambleOdds').append(item);
 }
 const specialOdds=document.createElement('li');
-specialOdds.textContent='특수 악마 당첨 시 세 계열 동일 확률 · 1성 15% / 2성 30% / 3성 55%';
+specialOdds.textContent='특수 악마 당첨 시 등급별 명단에서 균등 추첨 · 1성 15% / 2성 30% / 3성 55%';
 $('gambleOdds').append(specialOdds);
-for(let star=1;star<=maxStar;star++) for(let identity=0;identity<identityCount(star);identity++) {
-  if(star===4 && !fourthRankFamilies.includes(identity)) continue;
+for(let star=1;star<=maxStar;star++) for(const identity of rosterIds(star)) {
   const option=document.createElement('option');
   option.value=identity+':'+star;
   option.textContent=unitName(recipeTower(star,identity));
