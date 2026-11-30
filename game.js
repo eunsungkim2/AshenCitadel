@@ -1651,7 +1651,7 @@ function paintCombatDemon(context,unit,x,y,attack,now,dx=1,dy=0) {
   context.save();
   context.translate(x,y);
   context.imageSmoothingEnabled=false;
-  if(unit.star===7) paintSeventhGem(context,unit.identity,now);
+  if(unit.star===7 && unit.identity===2) paintBaalLightning(context,now);
   const facing=dx<0?-1:1;
   const age=attack?effectAge(attack):0;
   const idle=Math.sin(now/270+unit.identity*.8);
@@ -1973,36 +1973,39 @@ function paintSkillImpact(context,x,y,shot,age,area) {
   }
   context.restore();
 }
-// The palette follows the in-game identity order, including the two special lineages.
-const seventhGemColors=[
-  '#ff542b','#aca3ed','#ffe4a0','#ffc146','#ff4d99','#e87d46','#70ed78','#aa67ff','#70e6d7'
-];
-const seventhGemShapes=[
-  ['....o....','...olo...','..olhbo..','..olhbo..','.olbbdbo.','.obhbddo.','olbbdbbdo','ooooooooo'],
-  ['..ooooo..','.olhhhbo.','olhbbbddo','ohbbbbddo','ohbbldddo','obbbdddbo','.obdddbo.','..ooooo..'],
-  ['..ooooo..','.olhbhbo.','olbhbhddo','ohbblddbo','obblhddbo','obddhbbdo','.obbddbo.','..ooooo..'],
-  ['.ooooooo.','olhhbbbdo','olobddodo','ohobbdodo','ohobbdodo','obobddodo','obdddddbo','.ooooooo.'],
-  ['...ooo...','..olhbo..','.olhbbdo.','.ohbbbdo.','.obbbbdo.','.obbbddo.','..obddo..','...ooo...'],
-  ['..ooooo..','.olhhhdo.','olhbbbddo','ohblhhddo','olbbldddo','obdddldbo','.obdddbo.','..ooooo..'],
-  ['..ooooo..','.olhbbbo.','olhhbbddo','ohblhddbo','obbhlbdbo','olbdhbbdo','.obbddbo.','..ooooo..']
-];
 const reducedAuraMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function paintSeventhGem(context,identity,now) {
-  const color=seventhGemColors[identity];
-  const time=reducedAuraMotion.matches?0:now/530+identity*.72;
-  const x=14,y=-45+Math.round(Math.sin(time)*2);
-  const radius=14+Math.sin(time+.6)*1.5;
-  const glow=context.createRadialGradient(x,y,1,x,y,radius);
-  glow.addColorStop(0,color+'c8');
-  glow.addColorStop(.5,color+'50');
-  glow.addColorStop(1,color+'00');
+function paintBaalLightning(context,now) {
+  const elapsed=reducedAuraMotion.matches?0:now;
+  const strike=Math.floor(elapsed/105);
+  const pulse=reducedAuraMotion.matches?.62:.52+.39*Math.sin(elapsed/61)**2;
   context.save();
-  context.fillStyle=glow;
-  context.fillRect(x-16,y-16,32,32);
-  const shape=seventhGemShapes[identity%seventhGemShapes.length];
-  drawPixels(context,shape,{o:'#211629',l:'#fff2d8',h:color+'e8',b:color,d:'#281633'},x-7,y-7,1.5);
+  context.lineJoin='round';
+  context.globalAlpha=pulse;
+  for(const side of [-1,1]) {
+    const points=Array.from({length:9},(_,i)=>[
+      side*(20+Math.round(Math.sin(i*4.7+strike*3.1+side)*6)),
+      -52+i*6.5
+    ]);
+    context.beginPath();
+    for(const [i,[x,y]] of points.entries()) {
+      if(i===0) context.moveTo(x,y);else context.lineTo(x,y);
+    }
+    for(const i of [2,5]) {
+      const [x,y]=points[i];
+      context.moveTo(x,y);
+      context.lineTo(x+side*5,y+5);
+      context.lineTo(x+side*4,y+9);
+      context.lineTo(x+side*9,y+12);
+    }
+    context.shadowColor='#09bdff';context.shadowBlur=8;
+    context.strokeStyle='#1aaaf690';context.lineWidth=5;context.stroke();
+    context.shadowBlur=0;
+    context.strokeStyle='#3ee8ff';context.lineWidth=2.2;context.stroke();
+    context.strokeStyle='#e8ffff';context.lineWidth=.85;context.stroke();
+  }
   context.restore();
 }
+
 function paintAura(x,y,star) {
   const radius=18+(star-4)*5;
   ctx.strokeStyle=rankColors[star-1];ctx.lineWidth=2;
