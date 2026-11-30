@@ -250,7 +250,7 @@ function reset() {
     mergeSource:null, mergeOverview:false, skillPreview:null,
     autoTime:7, speed:1, paused:false, enemyDeaths:[], bossDissolve:null, pendingBossDissolves:[], waveTime:0, waveBossKills:0, bossDefeated:false, bossRewarded:false,bossTime:null,bossKills:0,cleared:0,
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
-    active:activeMissions.map(()=>({auto:false,queued:0,alive:0,clears:0,wait:0})),
+    active:activeMissions.map(()=>({auto:false,armed:false,queued:false,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
     tickets:[0,0,0,0,0,0],
     plan:wavePlan(1), text:'전장의 빈 발판을 선택한 뒤 랜덤 소환을 누르세요.'
@@ -806,25 +806,32 @@ const activeMissions=[
   {name:'허공의 추격자',unlock:70,cooldown:50,gold:28,type:'swift',hp:828},
   {name:'하드의 감시자',unlock:100,cooldown:55,gold:36,type:'tank',hp:1128}
 ];
-const missionCapacity=3;
-function canQueueMission(index) {
-  const state=game.active[index];
-  return canCombine() && !state.auto && game.round>=activeMissions[index].unlock && state.queued+state.alive<missionCapacity;
+function canStartMission(state) {
+  return !state.alive && !state.queued && state.wait<=0;
 }
-function queueMission(index) {
-  if(!canQueueMission(index)) return;
-  if(game.phase==='wave') spawnMission(index);
-  else {
-    game.active[index].queued++;
-    mark(activeMissions[index].name+' · 다음 웨이브 소환 예약');
+function canUseMission(index) {
+  const state=game.active[index];
+  return canCombine() && game.round>=activeMissions[index].unlock &&
+    (state.auto || state.armed && state.clears>0 || canStartMission(state));
+}
+function useMission(index) {
+  if(!canUseMission(index)) return;
+  const mission=activeMissions[index], state=game.active[index];
+  if(state.auto) {
+    state.auto=false;
+    state.armed=false;
+    mark(mission.name+' · 자동 정지');
+  } else if(state.armed && state.clears>0) {
+    state.auto=true;
+    mark(mission.name+' · 자동 진행 활성화');
+  } else {
+    state.armed=true;
+    if(game.phase==='wave') spawnMission(index);
+    else {
+      state.queued=true;
+      mark(mission.name+' · 다음 웨이브 소환 예약');
+    }
   }
-}
-function toggleMissionAuto(index) {
-  const state=game.active[index];
-  if(!canCombine() || !state.clears) return;
-  state.auto=!state.auto;
-  if(!state.auto) state.queued=0;
-  mark();
 }
 
 const eventChallenges=[
@@ -883,10 +890,10 @@ function stepExpedition(dt) {
 function spawnMission(index) {
   const mission=activeMissions[index], state=game.active[index];
   const hp=(mission.hp+Math.max(0,game.round-mission.unlock)*3.6)*enemyHealthMultiplier*1.5;
-  const lanes=game.enemies.filter(enemy=>enemy.challenge===index).map(enemy=>enemy.lane);
-  const lane=[0,-1,1].find(offset=>!lanes.includes(offset)) ?? 0;
-  game.enemies.push({...position(0),progress:0,hp,max:hp,type:mission.type,challenge:index,lane,slow:0,stun:0,curse:0,shield:0});
-  state.alive++;state.wait=mission.cooldown;
+  game.enemies.push({...position(0),progress:0,hp,max:hp,type:mission.type,challenge:index,slow:0,stun:0,curse:0,shield:0});
+  state.queued=false;
+  state.alive=1;
+  state.wait=mission.cooldown;
   recordEncounter('quest:'+index);
   mark(mission.name+' 소환');
 }
@@ -898,12 +905,7 @@ function updateMissions(dt) {
       state.wait=Math.max(0,state.wait-dt);
       if(previous!==Math.ceil(state.wait)) mark();
     }
-    if(!waveActive) return;
-    while(state.queued>0 && state.alive<missionCapacity) {
-      state.queued--;
-      spawnMission(index);
-    }
-    if(state.auto && state.wait<=0 && !state.alive) spawnMission(index);
+    if(waveActive && !state.alive && state.wait<=0 && (state.queued || state.auto)) spawnMission(index);
   });
 }
 function completeWave() {
@@ -1272,27 +1274,21 @@ function rewardForPlacement() {
 }
 function renderActiveMissions() {
   const host=$('activeMissions');
-  const state=game.active.map(x=>[x.auto,x.alive,x.queued,x.clears,Math.ceil(x.wait)].join(':')).join('|')+
+  const state=game.active.map(x=>[x.auto,x.armed,x.alive,x.queued,x.clears,Math.ceil(x.wait)].join(':')).join('|')+
     ':'+game.round+':'+game.phase+':'+canCombine();
   if(host.dataset.state===state) return;
   host.dataset.state=state;
   host.replaceChildren(...activeMissions.map((mission,i)=>{
     const status=game.active[i], wait=Math.ceil(status.wait);
-    const unlocked=game.round>=mission.unlock;
-    const row=document.createElement('div');
-    const label=unlocked?mission.name+' · '+(game.phase==='wave'?'소환':'예약')+' · 전투 '+status.alive+
-      ' / 예약 '+status.queued+' · 영혼 '+Math.floor(mission.gold/combatSoulDivisor):mission.name+' · '+mission.unlock+'라운드 해금';
-    const summon=button(label,()=>queueMission(i),!canQueueMission(i));
-    summon.className='active-mission';
-    row.append(summon);
-    if(status.clears>0) {
-      const auto=button(status.auto?'자동 끄기'+(wait?' · '+wait+'초':''):'자동 켜기',
-        ()=>toggleMissionAuto(i),!canCombine(),status.auto);
-      auto.className='active-mission';
-      auto.setAttribute('aria-pressed',String(status.auto));
-      row.append(auto);
-    }
-    return row;
+    const action=status.auto?'자동 정지':status.armed && status.clears>0?'자동 진행 켜기':
+      game.phase==='wave'?'진행':'다음 웨이브 예약';
+    const progress=status.alive?'전투 중':status.queued?'예약됨':wait?'재사용 대기 '+wait+'초':'준비';
+    const label=game.round>=mission.unlock?[mission.name,action,progress,'영혼 '+Math.floor(mission.gold/combatSoulDivisor)].join(' · '):
+      mission.name+' · '+mission.unlock+'라운드 해금';
+    const control=button(label,()=>useMission(i),!canUseMission(i),status.auto);
+    control.classList.add('active-mission');
+    control.setAttribute('aria-pressed',String(status.auto));
+    return control;
   }));
 }
 function renderUI() {
