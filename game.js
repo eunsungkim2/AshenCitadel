@@ -1651,7 +1651,7 @@ function paintCombatDemon(context,unit,x,y,attack,now,dx=1,dy=0) {
   context.save();
   context.translate(x,y);
   context.imageSmoothingEnabled=false;
-  if(unit.star===7 && unit.identity===2) paintBaalMist(context,now);
+  if(unit.star===7) paintSeventhMist(context,unit.identity,now,false);
   const facing=dx<0?-1:1;
   const age=attack?effectAge(attack):0;
   const idle=Math.sin(now/270+unit.identity*.8);
@@ -1676,6 +1676,7 @@ function paintCombatDemon(context,unit,x,y,attack,now,dx=1,dy=0) {
     }
     drawGroundedBoots(context,sprite,unit,4);
   }
+  if(unit.star===7) paintSeventhMist(context,unit.identity,now,true);
   context.restore();
 }
 function drawGroundedBand(context,sprite,sourceY,sourceHeight,x,top,width,bottom) {
@@ -1974,30 +1975,36 @@ function paintSkillImpact(context,x,y,shot,age,area) {
   context.restore();
 }
 const reducedAuraMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function paintBaalMist(context,now) {
+// Seventh-rank gemstone colors in roster order, including the two special lineages.
+const seventhMistColors=[
+  ['#ff542b','#ffb399'],['#aca3ed','#e3ddff'],['#ffe4a0','#fff5d5'],
+  ['#ffc146','#ffe0a0'],['#ff4d99','#ffb1d3'],['#e87d46','#ffc9aa'],
+  ['#70ed78','#c3ffc6'],['#aa67ff','#dfbbff'],['#70e6d7','#bcfff2']
+];
+function paintSeventhMist(context,identity,now,foreground) {
+  const [color,highlight]=seventhMistColors[identity];
   const time=reducedAuraMotion.matches?650:now;
-  context.save();
-  for(let i=0;i<9;i++) {
-    const phase=(time+340*i)%3060/3060;
+  const puffs=foreground?5:8;
+  for(let i=0;i<puffs;i++) {
+    const phase=((time+identity*171+i*3060/puffs+(foreground?530:0))%3060)/3060;
     const opacity=Math.sin(phase*Math.PI);
-    const x=-29+phase*58;
-    const y=-3+(i%3)*2.7+Math.sin(phase*6+i)*1.5;
-    const width=10+phase*8+(i%3)*2;
-    const height=2.7+phase*1.8;
+    const x=foreground?-16+phase*32:-28+phase*56;
+    const y=(foreground?-7.1:-2)+(i%3)*2.1+Math.sin(phase*6+i)*1.3;
+    const width=foreground?7+phase*8:11+phase*10+(i%3)*2;
+    const height=foreground?3.3+phase*1.8:3.8+phase*2.5;
     context.save();
     context.translate(x,y);
     context.scale(width,height);
     const veil=context.createRadialGradient(-.22,-.15,0,0,0,1);
-    veil.addColorStop(0,i%3===0?'#ecf5ff78':'#adc9ed68');
-    veil.addColorStop(.46,'#a6bce853');
-    veil.addColorStop(.78,'#829bd829');
-    veil.addColorStop(1,'#829bd800');
-    context.globalAlpha=opacity*.74;
+    veil.addColorStop(0,highlight+'90');
+    veil.addColorStop(.44,color+'70');
+    veil.addColorStop(.76,color+'2f');
+    veil.addColorStop(1,color+'00');
+    context.globalAlpha=opacity*(foreground?.48:.74);
     context.fillStyle=veil;
     context.fillRect(-1,-1,2,2);
     context.restore();
   }
-  context.restore();
 }
 function paintAura(x,y,star) {
   const radius=18+(star-4)*5;
