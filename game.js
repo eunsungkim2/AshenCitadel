@@ -2108,39 +2108,74 @@ function makeGround() {
     points.forEach(([x,y],i)=>{const p=project(x,y); i?ctx.lineTo(Math.round(p.x),Math.round(p.y)):ctx.moveTo(Math.round(p.x),Math.round(p.y));});
     ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   }
-  road('#35372d',35);
-  road('#827a69',30);
-  road('#938b78',25);
-  for(let i=.25;i<pathLength;i+=.27) {
-    const at=position(i);
-    const p=project(at.x,at.y);
-    const next=position(i+.02);
-    const horizontal=at.x!==next.x;
-    const offset=(Math.round(i*31)%11)-5;
-    ctx.fillStyle=Math.round(i*13)%2?'#837969':'#a59a82';
-    ctx.fillRect(Math.round(p.x)+(horizontal?0:offset),Math.round(p.y)+(horizontal?offset:0),horizontal?4:2,horizontal?2:4);
-    const x=Math.round(p.x),y=Math.round(p.y);
-    ctx.fillStyle='#675c555e';
-    ctx.fillRect(x+(horizontal?0:-11),y+(horizontal?-11:0),horizontal?1/3:7,horizontal?7:1/3);
-    ctx.fillStyle='#c1b59b6c';
-    ctx.fillRect(x+(horizontal?1:-11),y+(horizontal?-10:1),horizontal?1/3:6,horizontal?6:1/3);
+  road('#292e30',35);
+  road('#596165',30);
+  const brickTile=document.createElement('canvas');
+  brickTile.width=72;brickTile.height=48;
+  const brick=brickTile.getContext('2d');
+  brick.fillStyle='#454d51';
+  brick.fillRect(0,0,72,48);
+  const bricks=['#6d7478','#777e82','#697175','#80868a','#737a7d','#686e73'];
+  for(let row=0;row<8;row++) for(let col=-1;col<8;col++) {
+    const x=col*9+row%2*4,y=row*6;
+    const shade=((col+8)%8*13+row*7+(col+8)%8*row)%bricks.length;
+    brick.fillStyle=bricks[shade];
+    brick.fillRect(x+1,y+1,8,5);
+    brick.fillStyle='#a3aaad55';
+    brick.fillRect(x+1,y+1,7,1);
+    brick.fillStyle='#242b3155';
+    brick.fillRect(x+2,y+5,7,1);
+    brick.fillRect(x+(shade%5)+2,y+3,2,1);
   }
+  road(ctx.createPattern(brickTile,'repeat'),26);
   for(let i=1;i<pathLength;i+=1.15) {
     const a=position(i), b=position(i+.1), p=project(a.x,a.y), q=project(b.x,b.y);
     const dx=Math.sign(q.x-p.x),dy=Math.sign(q.y-p.y);
-    ctx.fillStyle='#d5bd92';
+    ctx.fillStyle='#ced1c5';
     for(let j=-2;j<=2;j++) {
       const offset=2-Math.abs(j);
       ctx.fillRect(Math.round(p.x+(dx*offset-dy*j)*3)-1,Math.round(p.y+(dy*offset+dx*j)*3)-1,3,3);
     }
   }
+  const turf=['#325632','#385e35','#3d6737','#466d3a','#527741','#608447','#70914c'];
+  const hash=(x,y)=>{
+    let n=Math.imul(x+73,0x1f123bb5)^Math.imul(y+41,0x5f356495);
+    n=Math.imul(n^(n>>>15),0x2c1b3c6d);
+    return (n^(n>>>12))>>>0;
+  };
   for(const {x,y,columns,rows} of blocks) {
     const left=x-.49, top=y-.49, width=.98+cellPitch*(columns-1),height=.98+cellPitch*(rows-1);
-    floor(left-.06,top-.05,width+.12,height+.13,'#333828','#4d4837',2,ctx);
-    floor(left,top,width,height,'#65734a','#b4a173',1,ctx);
+    floor(left-.06,top-.05,width+.12,height+.13,'#2f3929','#494638',2,ctx);
+    floor(left,top,width,height,'#345732',null,0,ctx);
     const p=project(left,top);
-    flecks(Math.round(p.x),Math.round(p.y),Math.round(width*tileScale),Math.round(height*tileScale),
-      ['#566743','#7d8656','#959061','#6d7751','#747c52']);
+    const l=Math.round(p.x),t=Math.round(p.y),w=Math.round(width*tileScale),h=Math.round(height*tileScale);
+    ctx.save();
+    ctx.beginPath();ctx.rect(l,t,w,h);ctx.clip();
+    for(let dy=0;dy<h;dy+=2) for(let dx=0;dx<w;dx+=2) {
+      const gx=l+dx,gy=t+dy;
+      const sample=hash(gx,gy);
+      const patch=Math.sin(gx*.099+Math.sin(gy*.08))+Math.cos(gy*.12+Math.sin(gx*.11));
+      const shade=Math.max(0,Math.min(6,sample%5+Math.round(patch)));
+      ctx.fillStyle=turf[shade];
+      ctx.fillRect(gx,gy,2,2);
+      if(sample%9<4) {
+        ctx.fillStyle=turf[Math.min(shade+2,6)];
+        ctx.fillRect(gx+1,gy-1,1,2);
+      }
+    }
+    for(let dy=2;dy<h;dy+=3) for(let dx=2;dx<w;dx+=3) {
+      const gx=l+dx,gy=t+dy,sample=hash(gx,gy);
+      if(sample%17!==0) continue;
+      ctx.fillStyle='#24472b';
+      ctx.fillRect(gx-1,gy+1,4,1);
+      ctx.fillStyle=sample%6===0?'#9b9c58':'#78954c';
+      ctx.fillRect(gx-1,gy-1,1,2);
+      ctx.fillRect(gx+1,gy-2,1,3);
+      ctx.fillRect(gx+2,gy,1,1);
+    }
+    ctx.restore();
+    ctx.strokeStyle='#242f23';ctx.lineWidth=3;ctx.strokeRect(l+1,t+1,w-2,h-2);
+    ctx.strokeStyle='#80915a';ctx.lineWidth=1;ctx.strokeRect(l+.5,t+.5,w-1,h-1);
   }
   const thicket=['.....aa.....','...aabbba...','..abccbbaa..','.abbcbbcba..','abccbcbbbaaa','abbcbccbccba','.abbbbbbbaa.','..aaaooaaa..','....ahoo....','....oooo....'];
   const rock=['.....aa...','...aabaa..','..abcccaa.','.abbcbbbao','oabbbbbboo','..oooooo..'];
