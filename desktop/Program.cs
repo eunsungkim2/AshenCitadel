@@ -181,7 +181,7 @@ internal sealed class GameWindow : Form
             closeDialog();
             if (!document.querySelector('#codexAnchor #codexContent')) return 'battle codex';
             if (document.getElementById('home').hidden || !document.getElementById('gameScreen').hidden) return 'title screen';
-            if(document.querySelectorAll('.gem-orbit i').length!==7 || getComputedStyle(document.querySelector('.gem-orbit')).animationName!=='gem-orbit')
+            if(document.querySelectorAll('.gem-orbit i').length!==7 || getComputedStyle(document.querySelector('.gem-orbit i')).animationName!=='gem-orbit')
                 return 'seven rotating gems';
             document.getElementById('options').click();
             if (!document.getElementById('dialog').open) return 'options';

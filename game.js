@@ -2471,13 +2471,14 @@ function layoutTitle() {
   const scale=Math.max(width/1672,height/941);
   const artWidth=1672*scale, artHeight=941*scale;
   const x=(width-artWidth)*.5+artWidth*.513;
-  const y=(height-artHeight)*.24+artHeight*.292;
+  const y=(height-artHeight)*.24+artHeight*.265;
   const size=Math.max(23,Math.min(53,artWidth*.039,width*.086));
-  const roomBelow=document.querySelector('.home-card').offsetTop-y-size*.43;
-  const radius=Math.max(24,Math.min(artWidth*.138,width*.4,y-size*.53,Math.max(28,roomBelow)));
+  const radiusX=Math.max(24,Math.min(artWidth*.215,Math.min(x,width-x)-size*.65));
+  const radiusY=Math.max(16,Math.min(artHeight*.165,radiusX*.54,y-size*.64));
   scene.style.setProperty('--orbit-x',x+'px');
   scene.style.setProperty('--orbit-y',y+'px');
-  scene.style.setProperty('--orbit-radius',radius+'px');
+  scene.style.setProperty('--orbit-radius-x',radiusX+'px');
+  scene.style.setProperty('--orbit-radius-y',radiusY+'px');
   scene.style.setProperty('--gem-size',size+'px');
 }
 function loadTitleArt() {
@@ -2487,7 +2488,8 @@ function loadTitleArt() {
   const colors=['#ff542b','#ab74ff','#ff803d','#ff4d99','#dc7c43','#ffe889','#70ed78'];
   orbit.replaceChildren(...titleGemImages.map((source,index)=>{
     const holder=document.createElement('i');
-    holder.style.setProperty('--angle',index*360/titleGemImages.length+'deg');
+    holder.style.setProperty('--start-angle',180+index*180/(titleGemImages.length-1)+'deg');
+    holder.style.setProperty('--orbit-delay',-index*28/titleGemImages.length+'s');
     holder.style.setProperty('--glow',colors[index]);
     holder.style.setProperty('--pulse-delay',-index*.51+'s');
     const gem=new Image();
