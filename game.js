@@ -38,7 +38,7 @@ const specialLineages=[
 const specialIdentity=star=>star<=4?families.length:star===5?families.length+forgedFives.length:sins.length;
 const rosterIds=star=>bundledDemonRoster[star-1] ?? [];
 const regularRoster=Array.from({length:3},(_,i)=>rosterIds(i+1).filter(id=>id<families.length));
-const specialRoster=Array.from({length:3},(_,i)=>rosterIds(i+1).filter(id=>id>=families.length));
+const specialSummonPool=regularRoster.flatMap((_,i)=>rosterIds(i+1).filter(id=>id>=families.length).map(id=>[i+1,id]));
 const isSpecial=(star,identity)=>identity>=specialIdentity(star) && rosterIds(star).includes(identity);
 const lineageIndex=(star,identity)=>identity-specialIdentity(star)+(star===7?1:0);
 const lineageFor=(star,identity)=>specialLineages[lineageIndex(star,identity)];
@@ -137,7 +137,7 @@ const eliteSkills = [
 ];
 const allRounder={radius:.75,coefficient:.24,slow:.65,auraRadius:1.7,allyMultiplier:1.08};
 const seventhSkill={threshold:.25,multiplier:1.30};
-const allRounderRadius=unit=>allRounder.radius+.08*(unit.star-1);
+const allRounderRadius=unit=>allRounder.radius+.08*(combatRank(unit)-1);
 const allRounderAura=unit=>allRounder.auraRadius+.10*Math.max(0,unit.star-4);
 const allRounderDamage=unit=>allRounder.coefficient+.06*Math.max(0,unit.star-5);
 const allRounderSlow=unit=>allRounder.slow+.12*Math.max(0,unit.star-5);
@@ -154,9 +154,9 @@ const eliteRadius = unit => {
 const eliteBonus = unit => unit.star>3 ? elitePower(unit) : 0;
 const fireBossBonus = [.05,.05,.05,.08,.12,.17,.24];
 const blockLayout = [
-  [3,3], [2,3], [3,2],
-  [3,2], [3,3], [2,3],
-  [2,2], [3,2], [3,3]
+  [3,2], [3,2], [3,2],
+  [3,3], [3,3], [3,3],
+  [3,2], [3,2], [3,2]
 ];
 const cellPitch=.93;
 // Lane centerlines define each plot's bounds, including the open outer edges.
@@ -186,16 +186,9 @@ for (const [index,block] of blocks.entries()) {
 const $ = id => document.getElementById(id);
 const ctx = $('board').getContext('2d');
 const drawPrice = 20;
-const gamblePrice=30;
-const gambleTable=[
-  {weight:550,label:'영혼 5',gold:5},
-  {weight:250,label:'영혼 15',gold:15},
-  {weight:130,label:'영혼 30',gold:30},
-  {weight:30,label:'1성 선택권',ticket:1},
-  {weight:20,label:'2성 선택권',ticket:2},
-  {weight:10,label:'3성 선택권',ticket:3},
-  {weight:10,label:'특수 악마 1~3성',special:true}
-];
+const summonBuckets=20000;
+const specialSummonBuckets=100;
+const regularBucketsPerPercent=(summonBuckets-specialSummonBuckets)/100;
 const sellPercent = 65;
 const roll = n => Math.floor(Math.random()*n);
 const title = (identity,star) => {
@@ -260,7 +253,7 @@ function reset() {
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
     active:activeMissions.map(()=>({auto:false,queued:0,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
-    tickets:[0,0,0,0,0,0], gambleResult:'',
+    tickets:[0,0,0,0,0,0],
     plan:wavePlan(1), text:'전장의 빈 발판을 선택한 뒤 랜덤 소환을 누르세요.'
   };
   $('speed').value = '1';
@@ -324,27 +317,6 @@ function openTicket(star) {
     ['취소',closeDialog]
   ]);
 }
-function canGamble() {
-  return canCombine() && game.phase==='ready' && game.gold>=gamblePrice;
-}
-function gamble() {
-  if(!canGamble()) return;
-  game.runStarted=true;
-  game.gold-=gamblePrice;
-  let number=roll(1000);
-  const prize=gambleTable.find(item=>(number-=item.weight)<0);
-  let label=prize.label;
-  if(prize.special) {
-    const tierRoll=roll(100);
-    const tier=tierRoll<15?1:tierRoll<45?2:3;
-    const unit=recipeTower(tier,specialRoster[tier-1][roll(specialRoster[tier-1].length)]);
-    addUnit(unit);
-    label='특수 악마 · '+unitName(unit);
-  } else if(prize.ticket) awardTicket(prize.ticket);
-  else game.gold+=prize.gold;
-  game.gambleResult=label;
-  mark('도박 결과 · '+label);
-}
 function canDraw() {
   return canCombine() && !game.moving && game.mergeSource===null &&
     game.selected!==game.expedition.slot && game.board[game.selected]===null && (game.reserve.length>0 || game.gold>=drawPrice);
@@ -360,10 +332,15 @@ function draw() {
     placeReward(game.selected,rewardForPlacement());
     return;
   }
-  let value=roll(100);
-  const star=odds().findIndex(probability=>(value-=probability)<0)+1;
-  const pool=regularRoster[star-1];
-  const unit=recipeTower(star,pool[roll(pool.length)]);
+  let value=roll(summonBuckets);
+  let unit;
+  if(value>=summonBuckets-specialSummonBuckets) {
+    unit=recipeTower(...specialSummonPool[roll(specialSummonPool.length)]);
+  } else {
+    const star=odds().findIndex(probability=>(value-=probability*regularBucketsPerPercent)<0)+1;
+    const pool=regularRoster[star-1];
+    unit=recipeTower(star,pool[roll(pool.length)]);
+  }
   unit.spent=drawPrice;
   game.gold-=drawPrice;
   game.runStarted=true;
@@ -548,17 +525,18 @@ function combine(indices, unit) {
   mark(unitName(unit)+' 합성 완료');
   checkFormations();
 }
+const combatRank=unit=>unit.star<3 && isSpecial(unit.star,unit.identity)?3:unit.star;
 function dps(unit) {
   const attack=[7,20,43,98,185,340,590];
   const support=[4.4,10.5,19,47,94,175,300];
   const balanced=[5.5,14,28,65,130,230,390];
-  const base=(unit.role===0?attack:unit.role===5?balanced:support)[unit.star-1];
+  const base=(unit.role===0?attack:unit.role===5?balanced:support)[combatRank(unit)-1];
   return unit.star===5 && unit.identity>=families.length?Math.round(base*1.16):base;
 }
-const attackRange = unit => roleData[unit.role].range+.18*(unit.star-1);
+const attackRange = unit => roleData[unit.role].range+.18*(combatRank(unit)-1);
 const attackInterval = unit => unit.role===2?1.15:.8;
-const stunChance = unit => skills.stun.base+unit.star*skills.stun.perStar+profile.spark*skills.stun.legacy;
-const incomeBonus = unit => Math.ceil(unit.star/2);
+const stunChance = unit => skills.stun.base+combatRank(unit)*skills.stun.perStar+profile.spark*skills.stun.legacy;
+const incomeBonus = unit => Math.ceil(combatRank(unit)/2);
 
 let audio;
 let nextSound = 0;
@@ -844,7 +822,7 @@ function stepExpedition(dt) {
   const interval=attackInterval(unit);
   zone.wait+=interval*(1-relicRank(6)*.025);
   const damage=dps(unit)*interval*(1+relicRank(0)*.06+relicRank(3)*.18)*(1+relicRank(5)*.08)*
-    (unit.role===0?1+fireBossBonus[unit.star-1]:1);
+    (unit.role===0?1+fireBossBonus[combatRank(unit)-1]:1);
   const duration=.28+unit.star*.035;
   zone.attack={motion:nextDemonAttackMotion(unit),role:unit.role,star:unit.star,effect:unit.role===1?'frost':unit.role===4?'curse':'hit',
     time:duration,duration};
@@ -1085,7 +1063,7 @@ function step(dt) {
       return multiplier;
     },1);
     const curseActive=target.curse>0;
-    const bossBonus=target.boss?(1+relicRank(5)*.08)*(unit.role===0?1+fireBossBonus[unit.star-1]:1):1;
+    const bossBonus=target.boss?(1+relicRank(5)*.08)*(unit.role===0?1+fireBossBonus[combatRank(unit)-1]:1):1;
     const executed=unit.star===7 && target.hp<=target.max*seventhSkill.threshold;
     const execute=executed?seventhSkill.multiplier:1;
     const damage=dps(unit)*interval*damageBoost*support*(curseActive?skills.curse.enemyMultiplier:1)*bossBonus*execute;
@@ -1306,7 +1284,7 @@ function renderUI() {
   $('draw').disabled=!canDraw();
   const emptySelected=game.selected!==game.expedition.slot && game.board[game.selected]===null;
   $('drawHint').textContent=emptySelected?'선택한 발판에 즉시 소환합니다.':'빈 발판을 먼저 선택하세요.';
-  $('odds').textContent=odds().map((rate,i)=>i+1+'성 '+rate+'%').join(' / ')+' · 4~5성 등장 확률 0%';
+  $('odds').textContent=odds().map((rate,i)=>i+1+'성 '+rate+'%').join(' / ')+' (정규 소환 기준) · 특수 악마 '+100*specialSummonBuckets/summonBuckets+'%';
   const reserve=$('reserve');
   reserve.className='chips';
   reserve.replaceChildren(...game.reserve.map(unit=>button(unitName(unit),()=>{
@@ -1415,8 +1393,6 @@ function renderUI() {
     ticketUI.replaceChildren(...[1,2,3,5].filter(star=>star!==5 || game.tickets[star]>0).map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
       !canCombine() || game.tickets[star]===0)));
   }
-  $('gamble').disabled=!canGamble();
-  $('gambleResult').textContent=game.gambleResult?'최근 결과 · '+game.gambleResult:'준비 시간에 이용할 수 있습니다.';
   const relicBox=$('relics');
   const ranks=game.relics.join(',');
   const relicCodex=$('relicCodex');
@@ -1567,7 +1543,8 @@ function renderUnitStats(container,unit) {
   const name=document.createElement('strong');
   name.textContent=unitName(unit);
   const role=document.createElement('span');
-  role.textContent=unit.star+'성 등급 · '+roleData[unit.role].label;
+  role.textContent=unit.star+'성 등급 · '+roleData[unit.role].label+
+    (unit.star<=3 && isSpecial(unit.star,unit.identity)?' · 특수 악마 · 3성급 성능':'');
   heading.append(name,role);
   card.append(portrait,heading);
   const fmt=value=>String(Number(value.toFixed(2)));
@@ -1578,13 +1555,13 @@ function renderUnitStats(container,unit) {
   const {slow,stun,income,curse}=skills;
   switch(unit.role) {
     case 0:
-      lines.push([isSpecial(unit.star,unit.identity)?'공허격':'화염격','보스를 공격할 때 피해량 +'+pct(fireBossBonus[unit.star-1])+'.','attack']);
+      lines.push([isSpecial(unit.star,unit.identity)?'공허격':'화염격','보스를 공격할 때 피해량 +'+pct(fireBossBonus[combatRank(unit)-1])+'.','attack']);
       break;
     case 1:
       lines.push(['혹한', '적중 시 100% 발동. '+slow.duration+'초 동안 이동속도 '+pct(1-slow.factor)+' 감소. 재적중하면 지속시간을 갱신합니다.','attack']);
       break;
     case 2:
-      lines.push(['벼락 기절','적중 시 '+pct(stunChance(unit))+' 확률 (계승 전 '+pct(stun.base+unit.star*stun.perStar)+'). 일반 적 '+stun.duration+
+      lines.push(['벼락 기절','적중 시 '+pct(stunChance(unit))+' 확률 (계승 전 '+pct(stun.base+combatRank(unit)*stun.perStar)+'). 일반 적 '+stun.duration+
         '초, 보스 '+stun.bossDuration+'초간 정지합니다.','attack']);
       break;
     case 3:
@@ -1674,7 +1651,7 @@ function paintCombatDemon(context,unit,x,y,attack,now,dx=1,dy=0) {
   context.save();
   context.translate(x,y);
   context.imageSmoothingEnabled=false;
-  if(unit.star===7) paintSeventhAura(context,unit.identity,now);
+  if(unit.star===7) paintSeventhGem(context,unit.identity,now);
   const facing=dx<0?-1:1;
   const age=attack?effectAge(attack):0;
   const idle=Math.sin(now/270+unit.identity*.8);
@@ -1997,44 +1974,33 @@ function paintSkillImpact(context,x,y,shot,age,area) {
   context.restore();
 }
 // The palette follows the in-game identity order, including the two special lineages.
-const seventhAuraColors=[
+const seventhGemColors=[
   '#ff542b','#aca3ed','#ffe4a0','#ffc146','#ff4d99','#e87d46','#70ed78','#aa67ff','#70e6d7'
 ];
+const seventhGemShapes=[
+  ['....o....','...olo...','..olhbo..','..olhbo..','.olbbdbo.','.obhbddo.','olbbdbbdo','ooooooooo'],
+  ['..ooooo..','.olhhhbo.','olhbbbddo','ohbbbbddo','ohbbldddo','obbbdddbo','.obdddbo.','..ooooo..'],
+  ['..ooooo..','.olhbhbo.','olbhbhddo','ohbblddbo','obblhddbo','obddhbbdo','.obbddbo.','..ooooo..'],
+  ['.ooooooo.','olhhbbbdo','olobddodo','ohobbdodo','ohobbdodo','obobddodo','obdddddbo','.ooooooo.'],
+  ['...ooo...','..olhbo..','.olhbbdo.','.ohbbbdo.','.obbbbdo.','.obbbddo.','..obddo..','...ooo...'],
+  ['..ooooo..','.olhhhdo.','olhbbbddo','ohblhhddo','olbbldddo','obdddldbo','.obdddbo.','..ooooo..'],
+  ['..ooooo..','.olhbbbo.','olhhbbddo','ohblhddbo','obbhlbdbo','olbdhbbdo','.obbddbo.','..ooooo..']
+];
 const reducedAuraMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function paintSeventhAura(context,identity,now) {
-  const color=seventhAuraColors[identity];
-  const time=reducedAuraMotion.matches?0:now/460;
-  const gradient=context.createLinearGradient(0,-4,0,-64);
-  gradient.addColorStop(0,color+'3d');
-  gradient.addColorStop(.36,color+'9f');
-  gradient.addColorStop(.73,color+'5e');
-  gradient.addColorStop(1,color+'00');
-
+function paintSeventhGem(context,identity,now) {
+  const color=seventhGemColors[identity];
+  const time=reducedAuraMotion.matches?0:now/530+identity*.72;
+  const x=14,y=-45+Math.round(Math.sin(time)*2);
+  const radius=14+Math.sin(time+.6)*1.5;
+  const glow=context.createRadialGradient(x,y,1,x,y,radius);
+  glow.addColorStop(0,color+'c8');
+  glow.addColorStop(.5,color+'50');
+  glow.addColorStop(1,color+'00');
   context.save();
-  context.fillStyle=gradient;
-  for(const side of [-1,1]) {
-    for(let ribbon=0;ribbon<3;ribbon++) {
-      const wave=time+ribbon*1.7+identity*.49+side;
-      const base=side*(10+ribbon*5);
-      const tip=base+side*4+Math.sin(wave)*6;
-      const height=47+ribbon*5+Math.cos(wave)*5;
-      const sway=Math.sin(wave+.9)*6;
-      context.beginPath();
-      context.moveTo(base,-5);
-      context.bezierCurveTo(base+side*17,-22,base+side*4+sway,-height*.67,tip,-height);
-      context.bezierCurveTo(base+sway,-height*.66,base+side*7,-25,base-side*4,-7);
-      context.closePath();
-      context.fill();
-    }
-  }
-  context.fillStyle=color;
-  for(let i=0;i<6;i++) {
-    const rise=(time*.26+i/6)%1;
-    const side=i%2===0?-1:1;
-    context.globalAlpha=.56*(1-rise);
-    const x=side*(18+Math.sin(i+rise*5)*6);
-    context.fillRect(Math.round(x),Math.round(-13-rise*46),2,2);
-  }
+  context.fillStyle=glow;
+  context.fillRect(x-16,y-16,32,32);
+  const shape=seventhGemShapes[identity%seventhGemShapes.length];
+  drawPixels(context,shape,{o:'#211629',l:'#fff2d8',h:color+'e8',b:color,d:'#281633'},x-7,y-7,1.5);
   context.restore();
 }
 function paintAura(x,y,star) {
@@ -2173,6 +2139,16 @@ function makeGround() {
       ctx.fillRect(gx+1,gy-2,1,3);
       ctx.fillRect(gx+2,gy,1,1);
     }
+    ctx.beginPath();
+    for(let col=1;col<columns;col++) {
+      const x=Math.round(p.x+(.49+(col-.5)*cellPitch)*tileScale)+.5;
+      ctx.moveTo(x,t);ctx.lineTo(x,t+h);
+    }
+    for(let row=1;row<rows;row++) {
+      const y=Math.round(p.y+(.49+(row-.5)*cellPitch)*tileScale)+.5;
+      ctx.moveTo(l,y);ctx.lineTo(l+w,y);
+    }
+    ctx.lineWidth=1;ctx.strokeStyle='#19271d44';ctx.stroke();
     ctx.restore();
     ctx.strokeStyle='#242f23';ctx.lineWidth=3;ctx.strokeRect(l+1,t+1,w-2,h-2);
     ctx.strokeStyle='#80915a';ctx.lineWidth=1;ctx.strokeRect(l+.5,t+.5,w-1,h-1);
@@ -2336,7 +2312,7 @@ function paintBoard(now) {
       ctx.beginPath();ctx.ellipse(x,y+12,18,9,0,0,Math.PI*2);
       ctx.fillStyle='#201d28a8';ctx.fill();
       ctx.strokeStyle=rankColors[unit.star-1];ctx.lineWidth=1.5;ctx.stroke();
-      if(unit.star>=6) paintAura(x,y,unit.star);
+      if(unit.star===6) paintAura(x,y,unit.star);
       const attack=motions.get(cell);
       paintCombatDemon(ctx,unit,x,y+16,attack,now,
         attack?attack.to.x-attack.from.x:0,attack?attack.to.y-attack.from.y:0);
@@ -2673,16 +2649,6 @@ $('auto').onchange=event=>{profile.auto=event.target.checked;game.autoTime=7;sav
 const recipeButtons=new Map();
 loadTitleArt();
 renderRecipes();
-$('gamble').onclick=gamble;
-$('gamble').textContent='심연 도박 · 영혼 '+gamblePrice;
-for(const {label,weight} of gambleTable) {
-  const item=document.createElement('li');
-  item.textContent=label+' · '+weight/10+'%';
-  $('gambleOdds').append(item);
-}
-const specialOdds=document.createElement('li');
-specialOdds.textContent='특수 악마 당첨 시 등급별 명단에서 균등 추첨 · 1성 15% / 2성 30% / 3성 55%';
-$('gambleOdds').append(specialOdds);
 for(let star=1;star<=maxStar;star++) for(const identity of rosterIds(star)) {
   const option=document.createElement('option');
   option.value=identity+':'+star;

@@ -169,8 +169,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 .wide{width:100%}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chips button{font-size:.88rem}
-#gamble{margin-top:8px}
-#gambleOdds{padding-left:18px;font-size:.82rem;color:var(--muted)}
 #actions{display:flex;flex-wrap:wrap;gap:6px}
 .sell{color:#ffb9b0;border-color:#925856}
 details{padding:5px 0;border-bottom:1px solid var(--edge)}

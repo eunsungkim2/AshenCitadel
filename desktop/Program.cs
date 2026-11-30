@@ -317,18 +317,14 @@ internal sealed class GameWindow : Form
             openTicket(2);
             document.querySelector('#dialogBody button').click();
             if(game.tickets[2]!==0 || game.reserve[0]?.star!==2 || isSpecial(2,game.reserve[0].identity)) return 'redeemed ticket';
-            const random = Math.random;
-            Math.random = ()=>.2;
+            game.reserve.length=0;
+            chooseCell(0);
             game.gold=100;
-            gamble();
-            if(game.gold!==75 || game.gambleResult!=='영혼 5') return 'gold gamble';
-            Math.random = ()=>.985;
-            gamble();
-            if(game.gold!==45 || game.tickets[3]!==1) return 'ticket gamble';
-            Math.random = ()=>.999;
-            gamble();
-            Math.random = random;
-            if(game.gold!==15 || !game.reserve.some(unit=>unit.star===3 && isSpecial(unit.star,unit.identity))) return 'rare gamble';
+            Math.random=()=>.999;
+            draw();
+            Math.random=originalRandom;
+            if(game.gold!==80 || !isSpecial(game.board[0]?.star,game.board[0]?.identity) || combatRank(game.board[0])!==3)
+                return 'special random summon';
             for(const [star,identity] of [[6,specialIdentity(6)],[7,specialIdentity(7)],[7,specialIdentity(7)+1]]) {
                 const slots=requirements(star,identity);
                 if(slots.filter(([rank])=>rank===0).length!==1) return 'one special per recipe';
@@ -468,7 +464,7 @@ internal sealed class GameWindow : Form
             if (!recipeButtons.get(7)[0].row.classList.contains('crafted') || !discovered.has('7:0')) return 'craft history after reset';
             game.round=130;game.gold=100;
             chooseCell(12);
-            Math.random=()=>.999;
+            Math.random=()=>.994;
             draw();Math.random=originalRandom;
             if(game.board[12]?.star!==3 || game.board[12]?.identity!==regularRoster[2].at(-1)) return 'late three-star random draw';
             const swift={type:'swift',slow:0};
