@@ -74,7 +74,7 @@ const roundMinimum=40;
 const minimumBossDuration=28;
 const bossWaveSize=2;
 const combatSoulDivisor=2;
-const waveSoulsPerKill=.5;
+const soulsPerKill=1;
 const difficultyNames=['이지','노말','하드'];
 const difficultyIndex=round=>Math.floor((round-1)/50);
 const enemyTypes={
@@ -128,7 +128,7 @@ function wavePlan(round) {
 const skills = {
   slow: { factor:.70, duration:1.2 },
   stun: { base:.20, perStar:.04, legacy:.03, duration:.46, bossDuration:.22 },
-  income: { ticksPerSoul:8, ticksPerSummonedMission:3 },
+  income: { ticksPerSoul:8 },
   curse: { radius:2, allyMultiplier:1.14, enemyMultiplier:1.16, duration:1.6 }
 };
 const eliteSkills = [
@@ -244,11 +244,11 @@ let dirty = true;
 function reset() {
   game = {
     round:1, phase:'ready', life:30, gold:100+profile.wealth*20, kills:0, missionKills:0,
-    board:Array(cells.length).fill(null), reserve:[], seen:[null,new Set(),new Set(),new Set()], passiveDone:new Set(),
+    board:Array(cells.length).fill(null), reserve:[], nextSummonOrder:0, seen:[null,new Set(),new Set(),new Set()], passiveDone:new Set(),
     enemies:[], shots:[], relics:relicCatalog.map(()=>0), incomeTicks:0, soulRemainder:0,
     selected:null, pick:null, moving:false, travel:0, nextSpawn:0, spawned:0, count:0,
     mergeSource:null, mergeOverview:false, skillPreview:null,
-    autoTime:7, speed:1, paused:false, enemyDeaths:[], bossFall:null, pendingBossFalls:[], waveTime:0, waveBossKills:0, bossDefeated:false, bossRewarded:false,bossTime:null,bossKills:0,cleared:0,
+    autoTime:7, speed:1, paused:false, enemyDeaths:[], bossDissolve:null, pendingBossDissolves:[], waveTime:0, waveBossKills:0, bossDefeated:false, bossRewarded:false,bossTime:null,bossKills:0,cleared:0,
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
     active:activeMissions.map(()=>({auto:false,queued:0,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
@@ -292,6 +292,7 @@ function checkFormations() {
   });
 }
 function addUnit(unit) {
+  unit.summonOrder=game.nextSummonOrder++;
   game.reserve.push(unit);
   recordAcquisition(unit);
 }
@@ -343,6 +344,7 @@ function draw() {
   unit.spent=drawPrice;
   game.gold-=drawPrice;
   game.runStarted=true;
+  unit.summonOrder=game.nextSummonOrder++;
   game.board[game.selected]=unit;
   game.pick=null;
   recordAcquisition(unit);
@@ -433,11 +435,14 @@ function requirements(star,identity) {
   }
   return [[6,identity],[4,fourthRankFamilies[role]],[4,identity===5?5:family]];
 }
-function recipeSlots(star,role,inventory=game.board) {
+function recipeSlots(star,role,inventory=game.board,ordered) {
   const used=new Set();
   return requirements(star,role).map(([tier,type])=>{
     const find=rank=>inventory.findIndex((unit,i)=>unit?.star===rank && unit.identity===type && !unit.locked && !used.has(i));
-    const index=tier===0?([1,2,3].map(find).find(index=>index>=0) ?? -1):find(tier);
+    const index=ordered?(ordered.find(i=>{
+      const unit=inventory[i];
+      return unit.identity===type && (tier===0?unit.star<=3:unit.star===tier) && !used.has(i);
+    }) ?? -1):tier===0?([1,2,3].map(find).find(index=>index>=0) ?? -1):find(tier);
     if (index>=0) used.add(index);
     return index;
   });
@@ -451,7 +456,7 @@ function recipeMatch(star,role) {
   return slots.includes(-1)?null:slots;
 }
 function canCombine() {
-  return $('home').hidden && ['ready','wave'].includes(game.phase) && !game.bossFall && !game.paused && !modalOpen();
+  return $('home').hidden && ['ready','wave'].includes(game.phase) && !game.bossDissolve && !game.paused && !modalOpen();
 }
 function isPairMatch(source,target) {
   return Boolean(canPair(source) && canPair(target) && source.star===target.star && source.identity===target.identity);
@@ -470,6 +475,42 @@ function mergeOverviewSlots() {
     });
   });
   return slots;
+}
+function compareSummonSlots(a,b) {
+  const first=game.board[a]?.summonOrder ?? Number.MAX_SAFE_INTEGER;
+  const second=game.board[b]?.summonOrder ?? Number.MAX_SAFE_INTEGER;
+  return first-second || a-b;
+}
+function nextAutomaticMerge() {
+  const ordered=game.board.flatMap((unit,index)=>unit && !unit.locked?[index]:[]).sort(compareSummonSlots);
+  // Use available higher-rank recipes before a pair can spend shared materials.
+  for(const star of [7,6]) for(const identity of rosterIds(star)) {
+    if(!canCraftUnit(star,identity)) continue;
+    const slots=recipeSlots(star,identity,game.board,ordered);
+    if(!slots.includes(-1)) return {slots,unit:recipeTower(star,identity)};
+  }
+  const firstByType=new Map();
+  for(const index of ordered) {
+    const unit=game.board[index];
+    if(!canPair(unit)) continue;
+    const key=recipeKey(unit.star,unit.identity);
+    if(firstByType.has(key)) return {slots:[firstByType.get(key),index],unit:pairResult(unit)};
+    firstByType.set(key,index);
+  }
+  return null;
+}
+function autoMergeAll() {
+  if(!game.mergeOverview || !canCombine()) return;
+  let count=0;
+  for(let next=nextAutomaticMerge();next;next=nextAutomaticMerge()) {
+    const {slots,unit}=next;
+    const anchor=slots.reduce((earliest,i)=>compareSummonSlots(i,earliest)<0?i:earliest);
+    if(!combine(slots,unit,anchor)) break;
+    count++;
+  }
+  game.selected=null;
+  game.mergeOverview=false;
+  mark(count?'전체 자동 합성 · '+count+'회 완료':'현재 조합 가능한 악마가 없습니다.');
 }
 function selectMerge() {
   if(!canCombine()) return;
@@ -498,10 +539,12 @@ function selectMerge() {
   game.pick=null;
   mark(unitName(selected)+'와 같은 두 번째 악마를 클릭하세요.');
 }
-function combine(indices, unit) {
+function combine(indices, unit,anchor) {
   if (!canCombine() || !indices?.length || !canCraftUnit(unit.star,unit.identity) ||
       indices.some(index=>!game.board[index] || game.board[index].locked)) return;
-  const slot=indices.includes(game.selected)?game.selected:indices[0];
+  const slot=anchor ?? (indices.includes(game.selected)?game.selected:indices[0]);
+  const orders=indices.flatMap(index=>game.board[index].summonOrder ?? []);
+  unit.summonOrder=orders.length?Math.min(...orders):game.nextSummonOrder++;
   unit.spent=indices.reduce((sum,index)=>sum+game.board[index].spent,0);
   for (const index of indices) game.board[index]=null;
   game.board[slot]=unit;
@@ -523,6 +566,7 @@ function combine(indices, unit) {
   game.mergeOverview=false;
   mark(unitName(unit)+' 합성 완료');
   checkFormations();
+  return true;
 }
 const combatRank=unit=>unit.star<3 && isSpecial(unit.star,unit.identity)?3:unit.star;
 function dps(unit) {
@@ -727,7 +771,7 @@ function useResearchSkill() {
   mark('공허 파동 · 전장의 적을 2.5초간 둔화');
 }
 function toggleWave() {
-  if(game.bossFall || modalOpen()) return;
+  if(game.bossDissolve || modalOpen()) return;
   if (game.phase==='wave') {
     game.paused=!game.paused;
     mark(game.paused?'웨이브를 정지했습니다.':'웨이브를 이어서 진행합니다.');
@@ -864,7 +908,7 @@ function updateMissions(dt) {
 }
 function completeWave() {
   const round=game.round;
-  if(game.bossFall || game.phase==='relic' || game.cleared>=round) return;
+  if(game.bossDissolve || game.phase==='relic' || game.cleared>=round) return;
   game.cleared=round;
   if(game.bossDefeated && round%10===0) grantBossRewards();
   profile.best=Math.max(profile.best,round);
@@ -1020,7 +1064,7 @@ function hitEnemy(enemy,damage) {
   enemy.hp-=damage-absorbed;
 }
 function step(dt) {
-  if (!$('home').hidden || game.paused || game.bossFall || modalOpen()) return;
+  if (!$('home').hidden || game.paused || game.bossDissolve || modalOpen()) return;
   if(['ready','wave'].includes(game.phase)) {updateMissions(dt);stepExpedition(dt);}
   if (game.phase==='ready') {
     if (profile.auto) {
@@ -1105,9 +1149,9 @@ function step(dt) {
       game.kills++;
       const death={key:angelKey(enemy),x:enemy.x+(enemy.lane ?? 0)*.22,y:enemy.y,size:enemySpriteSize(enemy),age:0};
       if(enemy.boss) {
-        const fall={...death,duration:reducedAuraMotion.matches ? .48 : 1.20};
-        if(game.bossFall) game.pendingBossFalls.push(fall);
-        else game.bossFall=fall;
+        const dissolve={...death,duration:dissolveDuration};
+        if(game.bossDissolve) game.pendingBossDissolves.push(dissolve);
+        else game.bossDissolve=dissolve;
         game.waveBossKills++;
         game.bossKills++;
         if(game.waveBossKills===bossWaveSize) {
@@ -1121,8 +1165,7 @@ function step(dt) {
       const bounty=enemy.boss || enemy.mission?Math.max(0,...earners.map(({unit})=>eliteBonus(unit))):0;
       if (bonus) game.shots.push({to:{x:enemy.x,y:enemy.y},role:3,effect:'income',
         star:Math.max(...earners.map(({unit})=>unit.star)),time:.32});
-      if(enemy.challenge===undefined) game.gold+=waveSoulsPerKill;
-      else game.incomeTicks+=skills.income.ticksPerSummonedMission;
+      game.gold+=soulsPerKill;
       game.incomeTicks+=bonus+bounty+relicRank(1)+relicRank(3);
       const ticksPerSoul=skills.income.ticksPerSoul*combatSoulDivisor;
       game.gold+=Math.floor(game.incomeTicks/ticksPerSoul);
@@ -1258,13 +1301,15 @@ function renderUI() {
   $('life').textContent=game.life+' / '+maxLife();
   $('gold').textContent=game.gold;
   $('kills').textContent=game.kills;
-  $('phase').textContent=game.bossFall?'보스 격파':game.phase==='over'?'게임 종료':game.phase==='relic'?'보스 보상 선택':game.paused?'일시정지':game.phase==='wave'?
+  $('autoMerge').hidden=!game.mergeOverview;
+  $('autoMerge').disabled=!canCombine();
+  $('phase').textContent=game.bossDissolve?'보스 격파':game.phase==='over'?'게임 종료':game.phase==='relic'?'보스 보상 선택':game.paused?'일시정지':game.phase==='wave'?
     (game.round%10===0?'보스전':'전투 중')+' · '+(game.count-game.spawned+game.enemies.length)+'마리'+
       (game.bossTime===null?(game.waveTime<roundMinimum?' · 최소 '+Math.max(0,Math.ceil(roundMinimum-game.waveTime))+'초':''):
         ' · 보스 '+Math.ceil(game.bossTime)+'초'):
     '준비 시간'+(profile.auto?' · '+Math.max(0,Math.ceil(game.autoTime))+'초':'');
   $('notice').textContent=game.text;
-  $('wave').disabled=Boolean(game.bossFall) || !['ready','wave'].includes(game.phase);
+  $('wave').disabled=Boolean(game.bossDissolve) || !['ready','wave'].includes(game.phase);
   const preview=$('wavePreview');
   if (preview.dataset.round!==String(game.round)) {
     preview.dataset.round=String(game.round);
@@ -2219,11 +2264,9 @@ function paintEnemyDissolve(death) {
   }
   ctx.restore();
 }
-function paintBossFall(death) {
+function paintBossDissolve(death) {
   const {x,y}=project(death.x,death.y);
   const progress=Math.min(1,death.age/death.duration);
-  const fall=Math.min(1,Math.max(0,(progress-.18)/.62));
-  const direction=x>boardWidth/2?-1:1;
   ctx.save();
   ctx.fillStyle='#0c0815d9';
   ctx.globalAlpha=Math.min(1,progress*12,(1-progress)*9);
@@ -2234,10 +2277,7 @@ function paintBossFall(death) {
   light.addColorStop(1,'#ffdea600');
   ctx.fillStyle=light;
   ctx.fillRect(x-62,y-75,124,124);
-  ctx.translate(x+direction*fall*13,y+10+fall*7);
-  if(!reducedAuraMotion.matches) ctx.rotate(direction*fall*fall*1.45);
-  ctx.globalAlpha=Math.min(1,(1-progress)*5);
-  drawAngel(ctx,death.key,0,0,death.size,'brightness(1.24)');
+  paintEnemyDissolve(death);
   ctx.restore();
 }
 function paintRankStar(x,y,radius,color) {
@@ -2339,7 +2379,7 @@ function paintBoard(now) {
   }
   if(!mergeShadePainted) for(const shot of game.shots) paintEffect(shot);
   for(const death of game.enemyDeaths) paintEnemyDissolve(death);
-  if(game.bossFall) paintBossFall(game.bossFall);
+  if(game.bossDissolve) paintBossDissolve(game.bossDissolve);
 }
 let pointerWorld=null;
 function worldAtPointer(event) {
@@ -2616,6 +2656,7 @@ $('settingsSound').onchange=event=>{
 };
 settingsDialog.addEventListener('close',()=>mark());
 $('draw').onclick=draw;
+$('autoMerge').onclick=autoMergeAll;
 $('place').onclick=()=>placeReward(game.selected,rewardForPlacement());
 $('wave').onclick=toggleWave;
 $('researchSkill').onclick=useResearchSkill;
@@ -2672,19 +2713,19 @@ function frame(now) {
   const elapsed=(now-(last||now))/1000;
   const dt=Math.min(.09,elapsed);
   last=now;
-  if($('home').hidden && !document.hidden && !game.bossFall && !game.paused && !modalOpen() && ['ready','wave'].includes(game.phase))
+  if($('home').hidden && !document.hidden && !game.bossDissolve && !game.paused && !modalOpen() && ['ready','wave'].includes(game.phase))
     game.played+=Math.min(elapsed,.35);
   let battleNow=now;
   if(settingsDialog.open) {
     frameTime=0;
-  } else if(game.bossFall) {
-    const fall=game.bossFall;
-    fall.startedAt ??= now;
-    battleNow=fall.startedAt;
-    fall.age+=dt;
+  } else if(game.bossDissolve) {
+    const dissolve=game.bossDissolve;
+    dissolve.startedAt ??= now;
+    battleNow=dissolve.startedAt;
+    dissolve.age+=dt;
     frameTime=0;
-    if(fall.age>=fall.duration) {
-      game.bossFall=game.pendingBossFalls.shift() ?? null;
+    if(dissolve.age>=dissolve.duration) {
+      game.bossDissolve=game.pendingBossDissolves.shift() ?? null;
       mark();
     }
   } else {
@@ -2693,7 +2734,7 @@ function frame(now) {
     const expedition=game.expedition;
     if(expedition.attack && (expedition.attack.time-=elapsed)<=0) expedition.attack=null;
     frameTime+=dt*game.speed;
-    while(frameTime>=1/30 && !game.bossFall) {
+    while(frameTime>=1/30 && !game.bossDissolve) {
       step(1/30);
       frameTime-=1/30;
     }
