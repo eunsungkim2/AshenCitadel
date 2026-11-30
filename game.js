@@ -2463,18 +2463,31 @@ function paintExpedition(now) {
     if(age>.22) paintSkillImpact(arena,123,42,zone.attack,(age-.22)/.78,22);
   }
 }
+const castleOutline=[
+  [277,254],[292,224],[304,211],[311,202],[323,193],[328,176],[335,158],[340,171],
+  [347,151],[349,129],[352,122],[354,126],[365,98],[370,116],[373,119],[377,116],
+  [382,119],[384,125],[390,124],[392,116],[396,125],[405,121],[412,120],[419,116],
+  [421,103],[429,96],[437,69],[443,85],[448,96],[453,90],[458,104],[460,117],
+  [467,116],[472,124],[484,126],[492,107],[498,118],[501,125],[507,130],[508,157],
+  [515,168],[519,163],[525,173],[531,192],[539,202],[552,216],[574,246],[574,310],[277,310]
+];
 function layoutTitle() {
-  const scene=$('titleArt').parentElement;
+  const scene=$('titleArt').closest('.title-scene');
   const width=scene.clientWidth,height=scene.clientHeight;
   if(!width || !height) return;
   // Use the same cover scale and crop as the background image.
   const scale=Math.max(width/1672,height/941);
   const artWidth=1672*scale, artHeight=941*scale;
-  const x=(width-artWidth)*.5+artWidth*.513;
-  const y=(height-artHeight)*.24+artHeight*.265;
+  const cropX=(width-artWidth)*.5,cropY=(height-artHeight)*.24;
+  const x=cropX+artWidth*.513;
+  const y=cropY+artHeight*.265;
   const size=Math.max(23,Math.min(53,artWidth*.039,width*.086));
   const radiusX=Math.max(24,Math.min(artWidth*.215,Math.min(x,width-x)-size*.65));
-  const radiusY=Math.max(16,Math.min(artHeight*.165,radiusX*.54,y-size*.64));
+  const sway=Math.max(3,Math.min(10,size*.18));
+  const radiusY=Math.max(16,Math.min(artHeight*.165,radiusX*.54,y-size*.64-sway));
+  const outline=castleOutline.map(([x,y])=>`${cropX+x*2*scale}px ${cropY+y*2*scale}px`);
+  scene.style.setProperty('--castle-outline',`polygon(${outline.join(',')})`);
+  scene.style.setProperty('--orbit-sway',sway+'px');
   scene.style.setProperty('--orbit-x',x+'px');
   scene.style.setProperty('--orbit-y',y+'px');
   scene.style.setProperty('--orbit-radius-x',radiusX+'px');
@@ -2484,6 +2497,7 @@ function layoutTitle() {
 function loadTitleArt() {
   const art=$('titleArt');
   art.src=titleBackdrop;
+  $('titleForeground').src=titleBackdrop;
   const orbit=document.querySelector('.gem-orbit');
   const colors=['#ff542b','#ab74ff','#ff803d','#ff4d99','#dc7c43','#ffe889','#70ed78'];
   orbit.replaceChildren(...titleGemImages.map((source,index)=>{
@@ -2498,7 +2512,7 @@ function loadTitleArt() {
     holder.append(gem);
     return holder;
   }));
-  new ResizeObserver(layoutTitle).observe(art.parentElement);
+  new ResizeObserver(layoutTitle).observe(art.closest('.title-scene'));
   layoutTitle();
 }
 $('play').onclick=beginGame;
