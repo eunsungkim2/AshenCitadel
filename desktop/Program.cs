@@ -176,17 +176,17 @@ internal sealed class GameWindow : Form
             if(document.title!=='잿빛성체' || document.querySelector('.home-card h1').textContent!==document.title ||
                 Math.abs(home.width-art.width)>1 || Math.abs(home.height-art.height)>1 ||
                 Math.abs(menu.left+menu.width/2-(home.left+home.width/2))>1) return 'full-screen title layout';
-            document.getElementById('homeCodex').click();
+            showHomeCodex();
             if (!document.querySelector('#dialogBody #codexContent')) return 'title codex';
             closeDialog();
             if (!document.querySelector('#codexAnchor #codexContent')) return 'battle codex';
             if (document.getElementById('home').hidden || !document.getElementById('gameScreen').hidden) return 'title screen';
             if(document.querySelectorAll('.gem-orbit i').length!==7 || getComputedStyle(document.querySelector('.gem-orbit i')).animationName!=='gem-orbit')
                 return 'seven rotating gems';
-            document.getElementById('options').click();
+            showOptions();
             if (!document.getElementById('dialog').open) return 'options';
             closeDialog();
-            document.getElementById('homeLegacy').click();
+            legacy();
             if (document.getElementById('dialogTitle').textContent !== '계승 연구' ||
                 document.querySelectorAll('.research-branch').length !== 5) return 'title research';
             closeDialog();

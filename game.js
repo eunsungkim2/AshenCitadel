@@ -2518,104 +2518,56 @@ function loadTitleArt() {
   new ResizeObserver(layoutTitle).observe(art.closest('.title-scene'));
   layoutTitle();
 }
-function paintParchmentBurn(paper,canvas,progress) {
-  const width=paper.clientWidth,height=paper.clientHeight;
-  const pixelRatio=Math.min(2,devicePixelRatio);
-  const canvasHeight=height+56;
-  if(canvas.width!==Math.round(width*pixelRatio) || canvas.height!==Math.round(canvasHeight*pixelRatio)) {
-    canvas.width=Math.round(width*pixelRatio);
-    canvas.height=Math.round(canvasHeight*pixelRatio);
-  }
-  const fire=canvas.getContext('2d');
-  fire.setTransform(pixelRatio,0,0,pixelRatio,0,0);
-  fire.clearRect(0,0,width,canvasHeight);
-  const edge=Array.from({length:33},(_,i)=>{
-    const x=i/32;
-    const jagged=Math.sin(x*28+progress*9)*6+Math.sin(x*75-progress*12)*2.7;
-    return height*(1.045-1.16*progress)+(x-.5)*32+jagged;
-  });
-  paper.style.clipPath='polygon(0 0,100% 0,'+edge.map((y,i)=>
-    i/32*100+'% '+Math.max(0,y/height*100)+'%').reverse().join(',')+')';
-  const alpha=Math.min(1,progress*19,(1-progress)*16);
-  fire.globalAlpha=alpha;
-  fire.lineJoin='round';
-  const stroke=(color,thickness,offset,glow=0)=>{
-    fire.beginPath();
-    edge.forEach((y,i)=>{
-      const x=width*i/32, py=48+y+offset;
-      if(i===0) fire.moveTo(x,py);else fire.lineTo(x,py);
+function titleMenuAction(id,action) {
+  const button=$(id), label=button.querySelector('.ink-label'), paper=button.closest('.parchment');
+  button.onclick=async ()=>{
+    if(paper.inert || $('home').hidden || $('dialog').open) return;
+    if(reducedAuraMotion.matches) {action();return;}
+    const rows=4, columns=6;
+    // Shared cut points keep the lettering intact until individual ink fragments fade.
+    const points=Array.from({length:rows+1},(_,y)=>Array.from({length:columns+1},(_,x)=>{
+      const dx=x>0 && x<columns?Math.sin(x*11+y*19)*4:0;
+      const dy=y>0 && y<rows?Math.cos(x*17+y*13)*7:0;
+      return (x/columns*100+dx)+'% '+(y/rows*100+dy)+'%';
+    }));
+    const color=getComputedStyle(button).color;
+    const fragments=Array.from({length:rows*columns},(_,i)=>{
+      const x=i%columns,y=Math.floor(i/columns);
+      const fragment=document.createElement('span');
+      fragment.className='ink-fragment';
+      fragment.setAttribute('aria-hidden','true');
+      fragment.textContent=label.textContent;
+      fragment.style.setProperty('--ink-color',color);
+      fragment.style.setProperty('--ink-cut','polygon('+[
+        points[y][x],points[y][x+1],points[y+1][x+1],points[y+1][x]
+      ].join(',')+')');
+      fragment.style.setProperty('--ink-delay',((i*73)%285)+'ms');
+      return fragment;
     });
-    fire.strokeStyle=color;
-    fire.lineWidth=thickness;
-    fire.shadowColor='#ff5619';fire.shadowBlur=glow;
-    fire.stroke();
-  };
-  stroke('#29140eea',13,-5);
-  stroke('#8c330b',6,-1);
-  stroke('#ff681a',3.4,1,11);
-  stroke('#ffe19a',1,1,4);
-  fire.shadowBlur=0;
-  for(let i=1;i<32;i+=2) {
-    const x=width*i/32,y=edge[i]+48;
-    const flicker=Math.sin(progress*65+i*2.16);
-    const tall=16+(i%7)*4+flicker*9;
-    const lean=-5+Math.sin(progress*36+i)*10;
-    const span=6+i%5;
-    const glow=fire.createLinearGradient(x,y-tall,x,y+4);
-    glow.addColorStop(0,'#fe531000');
-    glow.addColorStop(.44,'#ff67187c');
-    glow.addColorStop(.76,'#ffab30dc');
-    glow.addColorStop(1,'#fff4bb');
-    fire.fillStyle=glow;
-    fire.beginPath();
-    fire.moveTo(x-span,y+2);
-    fire.bezierCurveTo(x-span*1.1,y-tall*.46,x+lean*1.2,y-tall*.53,x+lean,y-tall);
-    fire.bezierCurveTo(x+span*1.15,y-tall*.56,x+span*.34,y-tall*.25,x+span,y+1);
-    fire.fill();
-    if(i%3===0) {
-      const drift=(i*.23+progress*4)%1;
-      fire.globalAlpha=alpha*(1-drift);
-      fire.fillStyle='#ffc16a';
-      fire.fillRect(x+lean*drift,y-11-48*drift,1.6,2.4);
-      fire.globalAlpha=alpha;
+    label.append(...fragments);
+    label.classList.add('erasing');
+    paper.inert=true;
+    try {
+      await Promise.allSettled(label.getAnimations({subtree:true}).map(animation=>animation.finished));
+      if(!$('home').hidden && !$('dialog').open) action();
+    } finally {
+      fragments.forEach(fragment=>fragment.remove());
+      label.classList.remove('erasing');
+      paper.inert=false;
     }
-  }
+  };
 }
-$('play').onclick=async ()=>{
-  const menu=document.querySelector('.home-card'),paper=menu.querySelector('.parchment');
-  if(menu.classList.contains('burning') || $('dialog').open) return;
-  if(researchedCount()>researchLimit || reducedAuraMotion.matches) {beginGame();return;}
-  const canvas=menu.querySelector('.parchment-fire');
-  paper.inert=true;
-  menu.classList.add('burning');
-  const animation=menu.getAnimations()[0];
-  let frame;
-  if(animation) {
-    const render=()=>{
-      paintParchmentBurn(paper,canvas,animation.effect.getComputedTiming().progress ?? 0);
-      frame=requestAnimationFrame(render);
-    };
-    render();
-  }
-  try {
-    await animation?.finished.catch(()=>{});
-  } finally {
-    cancelAnimationFrame(frame);
-    paper.style.removeProperty('clip-path');
-    menu.classList.remove('burning');
-    paper.inert=false;
-  }
-  if(!$('home').hidden) beginGame();
-};
-$('homeRecords').onclick=showRecords;
-$('homeLegacy').onclick=legacy;
-$('homeCodex').onclick=()=>{
+function showHomeCodex() {
   showDialog('악마 · 적 · 유물 도감','악마 기록, 전투에서 만난 적, 현재 판의 유물 보유 현황을 확인할 수 있습니다.',[['닫기',closeDialog]]);
   $('dialogBody').insertBefore($('codexContent'),$('dialogBody').lastElementChild);
   mark();
-};
+}
+titleMenuAction('play',beginGame);
+titleMenuAction('homeRecords',showRecords);
+titleMenuAction('homeLegacy',legacy);
+titleMenuAction('homeCodex',showHomeCodex);
+titleMenuAction('options',showOptions);
 $('dialog').addEventListener('close',()=>{if(!$('dialog').open) restoreCodex();});
-$('options').onclick=showOptions;
 const settingsDialog=$('settingsDialog');
 function toggleSettings() {
   if(!$('home').hidden) return;
