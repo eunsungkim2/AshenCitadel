@@ -8,8 +8,8 @@ body{margin:0}
 .home-card button{min-height:36px}
 .title-scene{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .title-landscape,.title-landscape img{position:absolute;inset:0;width:100%;height:100%}
-.title-landscape img{object-fit:cover;object-position:50% 24%;filter:brightness(.79) saturate(.73)}
-.title-landscape::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#06182e9c,#0b203d20 50%,#100d1890 100%)}
+.title-landscape img{object-fit:cover;object-position:50% 24%;filter:brightness(.96) saturate(.94)}
+.title-landscape::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#06182e28,#0b203d08 50%,#100d1868 100%)}
 .title-foreground{z-index:2;clip-path:var(--castle-outline,polygon(0 0,0 0,0 0))}
 @property --orbit-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
 .gem-orbit{position:absolute;z-index:1;left:var(--orbit-x,50%);top:var(--orbit-y,27%);width:0;height:0}
