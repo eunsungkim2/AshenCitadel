@@ -2418,10 +2418,8 @@ function showHome(visible) {
   if(visible) {
     for(const layer of [boardCanvas,groundCanvas]) {layer.width=1;layer.height=1;}
     demonCache.clear();
-    paintTitle();
+    layoutTitle();
   } else {
-    const titleCanvas=$('titleArt');
-    titleCanvas.width=1;titleCanvas.height=1;
     prepareBoard();
   }
 }
@@ -2465,100 +2463,41 @@ function paintExpedition(now) {
     if(age>.22) paintSkillImpact(arena,123,42,zone.attack,(age-.22)/.78,22);
   }
 }
-function paintTitle() {
-  const canvas=$('titleArt');
-  const width=canvas.clientWidth,height=canvas.clientHeight;
+function layoutTitle() {
+  const scene=$('titleArt').parentElement;
+  const width=scene.clientWidth,height=scene.clientHeight;
   if(!width || !height) return;
-  const ratio=Math.min(sceneResolution,8192/Math.max(width,height),Math.sqrt(26000000/(width*height)));
-  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
-  const art=canvas.getContext('2d');
-  art.scale(ratio,ratio);
-  function polygon(color,points) {
-    art.fillStyle=color;art.beginPath();
-    points.forEach(([x,y],i)=>i?art.lineTo(x,y):art.moveTo(x,y));
-    art.closePath();art.fill();
-  }
-  const ridge=(color,points)=>polygon(color,points.map(([x,y])=>[x*width,y*height]));
-  const summit=Math.max(height*.25,document.querySelector('.home-card').offsetTop+4);
-  const summitRatio=summit/height;
-  const foreground=(color,points)=>ridge(color,points.map(([x,y])=>[x,summitRatio+(y-.425)*(1-summitRatio)/.575]));
-  let seed=9371;
-  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<150;i++) {
-    const x=noise()*width,y=noise()*height*.71,r=noise()>.96?2:1;
-    art.fillStyle=noise()>.75?'#ecc5b16f':'#cbc4ed35';
-    art.fillRect(x,y,r,r);
-  }
-  const halo=art.createRadialGradient(width*.50,height*.3,0,width*.50,height*.3,Math.min(width,height)*.42);
-  halo.addColorStop(0,'#c0748135');halo.addColorStop(.55,'#9f586213');halo.addColorStop(1,'#9f586200');
-  art.fillStyle=halo;art.fillRect(0,0,width,height*.82);
-  ridge('#463349',[[0,.59],[.075,.44],[.13,.53],[.21,.35],[.28,.46],[.35,.40],[.43,.56],[.52,.49],
-    [.61,.56],[.68,.34],[.74,.44],[.81,.31],[.87,.43],[.93,.37],[1,.48],[1,1],[0,1]]);
-  ridge('#352b42',[[0,.53],[.08,.38],[.15,.48],[.2,.46],[.26,.61],[.33,.50],[.38,.57],[.5,.64],
-    [.61,.56],[.69,.50],[.75,.62],[.86,.48],[.92,.54],[.98,.42],[1,.44],[1,1],[0,1]]);
-  ridge('#262639',[[0,.73],[.11,.58],[.165,.51],[.235,.62],[.29,.57],[.355,.69],[.50,.68],
-    [.64,.66],[.72,.53],[.78,.59],[.84,.52],[.9,.65],[1,.55],[1,1],[0,1]]);
-  ridge('#60506666',[[.08,.38],[.15,.48],[.124,.475],[.107,.452],[.09,.44],[.055,.44]]);
-  ridge('#89617157',[[.21,.35],[.28,.46],[.249,.452],[.229,.435],[.197,.438],[.157,.45]]);
-  ridge('#91647462',[[.81,.31],[.87,.43],[.845,.415],[.827,.387],[.81,.381],[.78,.392],[.75,.419]]);
-  ridge('#65506a70',[[.68,.34],[.74,.44],[.712,.425],[.692,.398],[.66,.419],[.63,.434]]);
-  const fog=art.createLinearGradient(0,height*.40,0,height*.76);
-  fog.addColorStop(0,'#9b6b8200');fog.addColorStop(.57,'#9b6b8232');fog.addColorStop(1,'#9b6b8200');
-  art.fillStyle=fog;art.fillRect(0,height*.40,width,height*.36);
-  foreground('#1a1c2a',[[0,1],[.09,.94],[.185,.78],[.25,.75],[.34,.63],[.405,.52],[.475,.425],[.53,.425],
-    [.57,.49],[.64,.56],[.71,.67],[.76,.74],[.86,.78],[.94,.925],[1,1]]);
-  foreground('#352a3e',[[.045,1],[.192,.9],[.27,.78],[.353,.665],[.40,.55],[.475,.425],[.498,.425],
-    [.464,.53],[.452,.61],[.382,.706],[.364,.78],[.25,.89],[.206,1]]);
-  foreground('#2a2538',[[.514,.427],[.537,.437],[.596,.527],[.64,.57],[.735,.704],[.805,.774],
-    [.758,.765],[.705,.725],[.65,.658],[.599,.621],[.562,.528]]);
-  foreground('#4d354b',[[.33,.692],[.405,.552],[.468,.446],[.48,.44],[.456,.519],[.429,.594],[.398,.614]]);
-  foreground('#a74754',[[.19,.935],[.26,.88],[.329,.845],[.36,.792],[.356,.83],[.31,.87],[.26,.895]]);
-  foreground('#e17759',[[.229,.911],[.286,.877],[.35,.823],[.328,.851],[.278,.887]]);
-  for(let i=0;i<95;i++) {
-    const y=summit+noise()*(height-summit);
-    const spread=(y-summit)/Math.max(1,height-summit);
-    const x=width*(.5+(noise()-.5)*(.045+spread*.66));
-    art.fillStyle=noise()>.83?'#a28b9b43':'#0b0b1747';
-    art.fillRect(x,y,2+noise()*13,1+noise()*2);
-  }
-  ridge('#101421',[[0,.90],[.083,.844],[.132,.88],[.21,.886],[.275,.96],[.38,1],[0,1]]);
-  ridge('#121522',[[1,.86],[.94,.81],[.85,.902],[.76,.93],[.71,1],[1,1]]);
-
-  const scale=Math.min(width/650,height/550,summit/252);
-  const scene=canvas.parentElement;
-  scene.style.setProperty('--orbit-y',Math.round(summit-113*scale)+'px');
-  scene.style.setProperty('--orbit-size',Math.round(310*scale)+'px');
-  art.translate(width/2-365*scale,summit-270*scale);
-  art.scale(scale,scale);
-  const towers=[
-    {x:256,y:177,w:42,h:96},{x:300,y:140,w:34,h:130},{x:338,y:111,w:54,h:159},
-    {x:399,y:147,w:35,h:123},{x:437,y:183,w:37,h:92}
-  ];
-  art.fillStyle='#14121d';art.fillRect(267,202,195,71);
-  for(const {x,y,w,h} of towers) {
-    const face=art.createLinearGradient(x,y,x+w,y);
-    face.addColorStop(0,'#3f2b42');face.addColorStop(.4,'#242034');face.addColorStop(1,'#100f1c');
-    art.fillStyle=face;art.fillRect(x,y,w,h);
-    art.fillStyle='#392738';art.fillRect(x+4,y+4,7,h-9);
-    polygon('#17131e',[[x-6,y+1],[x+w/2,y-39],[x+w+6,y+1]]);
-    polygon('#684154',[[x-6,y+1],[x+w/2,y-39],[x+w/2-6,y+1]]);
-    art.fillStyle='#91596b';art.fillRect(x+w/2-1,y-39,2,13);
-    art.fillStyle='#f49367';art.fillRect(x+w/2-2,y+21,4,11);
-    art.fillStyle='#86465b';art.fillRect(x+w/2-2,y+47,4,9);
-    art.fillStyle='#a2758950';
-    for(let course=y+13;course<y+h-5;course+=9) {
-      art.fillRect(x+2,course,w-4,1);
-      art.fillRect(x+7+(course%5)*3,course-5,1,5);
-    }
-    art.fillStyle='#ffb179';
-    art.fillRect(x+w/2-1,y+23,2,7);
-  }
-  polygon('#080b13',[[341,274],[341,238],[351,224],[369,218],[386,228],[391,240],[391,274]]);
-  art.fillStyle='#b66a62';art.fillRect(358,236,4,34);art.fillRect(378,236,4,34);
-  art.strokeStyle='#815364';art.lineWidth=2;
-  art.beginPath();art.moveTo(336,270);art.lineTo(336,239);art.lineTo(350,222);art.lineTo(369,215);art.lineTo(388,226);art.lineTo(396,240);art.lineTo(396,270);art.stroke();
-  art.fillStyle='#e98058';
-  for(const [x,y] of [[128,256],[211,205],[488,190],[545,232],[587,292],[96,334],[194,286],[522,341]]) art.fillRect(x,y,3,3);
+  // Use the same cover scale and crop as the background image.
+  const scale=Math.max(width/1672,height/941);
+  const artWidth=1672*scale, artHeight=941*scale;
+  const x=(width-artWidth)*.5+artWidth*.513;
+  const y=(height-artHeight)*.24+artHeight*.292;
+  const size=Math.max(23,Math.min(53,artWidth*.039,width*.086));
+  const roomBelow=document.querySelector('.home-card').offsetTop-y-size*.43;
+  const radius=Math.max(24,Math.min(artWidth*.138,width*.4,y-size*.53,Math.max(28,roomBelow)));
+  scene.style.setProperty('--orbit-x',x+'px');
+  scene.style.setProperty('--orbit-y',y+'px');
+  scene.style.setProperty('--orbit-radius',radius+'px');
+  scene.style.setProperty('--gem-size',size+'px');
+}
+function loadTitleArt() {
+  const art=$('titleArt');
+  art.src=titleBackdrop;
+  const orbit=document.querySelector('.gem-orbit');
+  const colors=['#ff542b','#ab74ff','#ff803d','#ff4d99','#dc7c43','#ffe889','#70ed78'];
+  orbit.replaceChildren(...titleGemImages.map((source,index)=>{
+    const holder=document.createElement('i');
+    holder.style.setProperty('--angle',index*360/titleGemImages.length+'deg');
+    holder.style.setProperty('--glow',colors[index]);
+    holder.style.setProperty('--pulse-delay',-index*.51+'s');
+    const gem=new Image();
+    gem.alt='';
+    gem.src=source;
+    holder.append(gem);
+    return holder;
+  }));
+  new ResizeObserver(layoutTitle).observe(art.parentElement);
+  layoutTitle();
 }
 $('play').onclick=beginGame;
 $('homeRecords').onclick=showRecords;
@@ -2638,8 +2577,7 @@ document.addEventListener('keydown',event=>{
 $('auto').checked=profile.auto;
 $('auto').onchange=event=>{profile.auto=event.target.checked;game.autoTime=7;save();mark();};
 const recipeButtons=new Map();
-new ResizeObserver(paintTitle).observe($('titleArt').parentElement);
-paintTitle();
+loadTitleArt();
 renderRecipes();
 $('gamble').onclick=gamble;
 $('gamble').textContent='심연 도박 · 영혼 '+gamblePrice;
