@@ -159,6 +159,8 @@ const blockLayout = [
   [3,2], [3,2], [3,2]
 ];
 const cellPitch=.93;
+const plotHalfCell=.49;
+const plotRoadClearance=.46;
 // Lane centerlines define each plot's bounds, including the open outer edges.
 const plotColumns=[
   [.30,4,7.85,11.70],
@@ -175,7 +177,11 @@ const blocks=blockLayout.map(([columns,rows],index)=>{
   const horizontal=plotColumns[row], vertical=plotRows[column];
   const centerX=(horizontal[column]+horizontal[column+1])/2;
   const centerY=(vertical[row]+vertical[row+1])/2;
-  return {columns,rows,x:centerX-(columns-1)*cellPitch/2,y:centerY-(rows-1)*cellPitch/2};
+  const rowSpan=(rows-1)*cellPitch;
+  // Align short plots to the same lower edge across the row, just clear of the road.
+  const lowerLane=Math.min(...plotRows.map(bounds=>bounds[row+1]));
+  const y=rows===2?lowerLane-plotRoadClearance-plotHalfCell-rowSpan:centerY-rowSpan/2;
+  return {columns,rows,x:centerX-(columns-1)*cellPitch/2,y};
 });
 const cells = [];
 for (const [index,block] of blocks.entries()) {
@@ -2113,7 +2119,8 @@ function makeGround() {
     return (n^(n>>>12))>>>0;
   };
   for(const {x,y,columns,rows} of blocks) {
-    const left=x-.49, top=y-.49, width=.98+cellPitch*(columns-1),height=.98+cellPitch*(rows-1);
+    const left=x-plotHalfCell, top=y-plotHalfCell;
+    const width=2*plotHalfCell+cellPitch*(columns-1),height=2*plotHalfCell+cellPitch*(rows-1);
     floor(left-.06,top-.05,width+.12,height+.13,'#2f3929','#494638',2,ctx);
     floor(left,top,width,height,'#345732',null,0,ctx);
     const p=project(left,top);
@@ -2144,11 +2151,11 @@ function makeGround() {
     }
     ctx.beginPath();
     for(let col=1;col<columns;col++) {
-      const x=Math.round(p.x+(.49+(col-.5)*cellPitch)*tileScale)+.5;
+      const x=Math.round(p.x+(plotHalfCell+(col-.5)*cellPitch)*tileScale)+.5;
       ctx.moveTo(x,t);ctx.lineTo(x,t+h);
     }
     for(let row=1;row<rows;row++) {
-      const y=Math.round(p.y+(.49+(row-.5)*cellPitch)*tileScale)+.5;
+      const y=Math.round(p.y+(plotHalfCell+(row-.5)*cellPitch)*tileScale)+.5;
       ctx.moveTo(l,y);ctx.lineTo(l+w,y);
     }
     ctx.lineWidth=1;ctx.strokeStyle='#19271d44';ctx.stroke();
