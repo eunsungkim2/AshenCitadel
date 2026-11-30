@@ -798,13 +798,13 @@ function addCombatSouls(amount) {
 const bossTicketTier=round=>profile.choice || round>=50?3:round>=20?2:1;
 const missionTicketTier=round=>round>=75?3:round>=25?2:1;
 const activeMissions=[
-  {name:'잿더미의 추적자',unlock:1,cooldown:28,gold:8,type:'swift',hp:78},
-  {name:'철벽의 징수관',unlock:10,cooldown:34,gold:12,type:'tank',hp:186},
-  {name:'도망친 악령',unlock:20,cooldown:38,gold:15,type:'swift',hp:300},
-  {name:'피의 파수꾼',unlock:35,cooldown:42,gold:19,type:'tank',hp:468},
-  {name:'노말의 사형수',unlock:50,cooldown:46,gold:23,type:'tank',hp:648},
-  {name:'허공의 추격자',unlock:70,cooldown:50,gold:28,type:'swift',hp:828},
-  {name:'하드의 감시자',unlock:100,cooldown:55,gold:36,type:'tank',hp:1128}
+  {name:'잿더미의 추적자',unlock:1,cooldown:20,gold:8,type:'swift',hp:78},
+  {name:'철벽의 징수관',unlock:10,cooldown:30,gold:12,type:'tank',hp:186},
+  {name:'도망친 악령',unlock:20,cooldown:40,gold:15,type:'swift',hp:300},
+  {name:'피의 파수꾼',unlock:35,cooldown:50,gold:19,type:'tank',hp:468},
+  {name:'노말의 사형수',unlock:50,cooldown:60,gold:23,type:'tank',hp:648},
+  {name:'허공의 추격자',unlock:70,cooldown:70,gold:28,type:'swift',hp:828},
+  {name:'하드의 감시자',unlock:100,cooldown:80,gold:36,type:'tank',hp:1128}
 ];
 function canStartMission(state) {
   return !state.alive && !state.queued && state.wait<=0;

@@ -2,6 +2,7 @@
 (() => {
   closeDialog();
   beginGame();
+  if(activeMissions.map(mission=>mission.cooldown).join()!=='20,30,40,50,60,70,80') return 'mission cooldown schedule';
   const missionButton=index=>$('activeMissions').children[index];
   const click=index=>{renderUI();missionButton(index).click();renderUI();};
   const count=index=>game.enemies.filter(enemy=>enemy.challenge===index).length;
@@ -13,7 +14,7 @@
   if(!first.queued || !second.queued || first.auto || !missionButton(0).disabled) return 'same mission reserved twice or auto unlocked early';
   startWave();
   step(1/30);
-  if(count(0)!==1 || count(1)!==1 || first.queued || first.wait!==28) return 'mission spawn or independent missions';
+  if(count(0)!==1 || count(1)!==1 || first.queued || first.wait!==20 || second.wait!==30) return 'mission spawn or independent missions';
   const before=game.gold;
   const target=game.enemies.find(enemy=>enemy.challenge===0);
   if(target.max!==(78+9*3.6)*enemyHealthMultiplier*1.5) return 'mission health';
@@ -27,7 +28,7 @@
   updateMissions(first.wait-.01);
   if(count(0)) return 'automatic spawn before cooldown expired';
   updateMissions(.02);
-  if(count(0)!==1 || first.wait!==28) return 'automatic respawn';
+  if(count(0)!==1 || first.wait!==20) return 'automatic respawn';
   click(0);
   if(first.auto || count(0)!==1 || !missionButton(0).disabled) return 'auto stop or active mission removed';
   const escaping=game.enemies.find(enemy=>enemy.challenge===0);
