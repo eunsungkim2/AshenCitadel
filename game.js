@@ -1651,7 +1651,7 @@ function paintCombatDemon(context,unit,x,y,attack,now,dx=1,dy=0) {
   context.save();
   context.translate(x,y);
   context.imageSmoothingEnabled=false;
-  if(unit.star===7 && unit.identity===2) paintBaalLightning(context,now);
+  if(unit.star===7 && unit.identity===2) paintBaalMist(context,now);
   const facing=dx<0?-1:1;
   const age=attack?effectAge(attack):0;
   const idle=Math.sin(now/270+unit.identity*.8);
@@ -1974,38 +1974,31 @@ function paintSkillImpact(context,x,y,shot,age,area) {
   context.restore();
 }
 const reducedAuraMotion=matchMedia('(prefers-reduced-motion: reduce)');
-function paintBaalLightning(context,now) {
-  const elapsed=reducedAuraMotion.matches?0:now;
-  const strike=Math.floor(elapsed/105);
-  const pulse=reducedAuraMotion.matches?.62:.52+.39*Math.sin(elapsed/61)**2;
+function paintBaalMist(context,now) {
+  const time=reducedAuraMotion.matches?650:now;
   context.save();
-  context.lineJoin='round';
-  context.globalAlpha=pulse;
-  for(const side of [-1,1]) {
-    const points=Array.from({length:9},(_,i)=>[
-      side*(20+Math.round(Math.sin(i*4.7+strike*3.1+side)*6)),
-      -52+i*6.5
-    ]);
-    context.beginPath();
-    for(const [i,[x,y]] of points.entries()) {
-      if(i===0) context.moveTo(x,y);else context.lineTo(x,y);
-    }
-    for(const i of [2,5]) {
-      const [x,y]=points[i];
-      context.moveTo(x,y);
-      context.lineTo(x+side*5,y+5);
-      context.lineTo(x+side*4,y+9);
-      context.lineTo(x+side*9,y+12);
-    }
-    context.shadowColor='#09bdff';context.shadowBlur=8;
-    context.strokeStyle='#1aaaf690';context.lineWidth=5;context.stroke();
-    context.shadowBlur=0;
-    context.strokeStyle='#3ee8ff';context.lineWidth=2.2;context.stroke();
-    context.strokeStyle='#e8ffff';context.lineWidth=.85;context.stroke();
+  for(let i=0;i<9;i++) {
+    const phase=(time+340*i)%3060/3060;
+    const opacity=Math.sin(phase*Math.PI);
+    const x=-29+phase*58;
+    const y=-3+(i%3)*2.7+Math.sin(phase*6+i)*1.5;
+    const width=10+phase*8+(i%3)*2;
+    const height=2.7+phase*1.8;
+    context.save();
+    context.translate(x,y);
+    context.scale(width,height);
+    const veil=context.createRadialGradient(-.22,-.15,0,0,0,1);
+    veil.addColorStop(0,i%3===0?'#ecf5ff78':'#adc9ed68');
+    veil.addColorStop(.46,'#a6bce853');
+    veil.addColorStop(.78,'#829bd829');
+    veil.addColorStop(1,'#829bd800');
+    context.globalAlpha=opacity*.74;
+    context.fillStyle=veil;
+    context.fillRect(-1,-1,2,2);
+    context.restore();
   }
   context.restore();
 }
-
 function paintAura(x,y,star) {
   const radius=18+(star-4)*5;
   ctx.strokeStyle=rankColors[star-1];ctx.lineWidth=2;
