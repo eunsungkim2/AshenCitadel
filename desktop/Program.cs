@@ -190,7 +190,7 @@ internal sealed class GameWindow : Form
             if (document.getElementById('dialogTitle').textContent !== '계승 연구' ||
                 document.querySelectorAll('.research-branch').length !== 5) return 'title research';
             closeDialog();
-            document.getElementById('play').click();
+            beginGame();
             if (!document.getElementById('home').hidden || document.getElementById('gameScreen').hidden) return 'start game';
             if (wavePlan(3).entries.every(x=>x.type!=='swift') || wavePlan(6).entries.every(x=>x.type!=='tank')
                 || wavePlan(13).entries.every(x=>x.type!=='swarm')) return 'enemy variety';

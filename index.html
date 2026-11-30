@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>잿빛성체</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="assets/demon-sprites.js?v=1" defer></script>
   <script src="assets/angel-sprites.js" defer></script>
   <script src="assets/demon-attack-sprites.js?v=1" defer></script>
   <script src="assets/title-art.js?v=2" defer></script>
-  <script src="game.js?v=25" defer></script>
+  <script src="game.js?v=26" defer></script>
 </head>
 <body>
   <section id="home" class="home">
@@ -19,13 +19,16 @@
       <div class="title-landscape title-foreground"><img id="titleForeground" alt="" decoding="async"></div>
     </div>
     <div class="home-card">
-      <h1>잿빛성체</h1>
-      <button id="play" class="primary" disabled>게임 시작</button>
-      <p id="spriteStatus" role="status" hidden></p>
-      <button id="homeLegacy">계승</button>
-      <button id="options">옵션</button>
-      <button id="homeCodex">악마 · 적 · 유물 도감</button>
-      <button id="homeRecords">플레이 기록</button>
+      <div class="parchment">
+        <h1>잿빛성체</h1>
+        <button id="play" disabled>게임 시작</button>
+        <p id="spriteStatus" role="status" hidden></p>
+        <button id="homeLegacy">계승</button>
+        <button id="options">옵션</button>
+        <button id="homeCodex">악마 · 적 · 유물 도감</button>
+        <button id="homeRecords">플레이 기록</button>
+      </div>
+      <div class="parchment-fire" aria-hidden="true"></div>
     </div>
   </section>
   <header id="gameHeader" hidden>

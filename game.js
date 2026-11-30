@@ -2517,7 +2517,30 @@ function loadTitleArt() {
   new ResizeObserver(layoutTitle).observe(art.closest('.title-scene'));
   layoutTitle();
 }
-$('play').onclick=beginGame;
+$('play').onclick=async ()=>{
+  const menu=document.querySelector('.home-card'),paper=menu.querySelector('.parchment');
+  if(menu.classList.contains('burning') || $('dialog').open) return;
+  if(researchedCount()>researchLimit || reducedAuraMotion.matches) {beginGame();return;}
+  const fire=menu.querySelector('.parchment-fire');
+  fire.replaceChildren(...Array.from({length:13},(_,index)=>{
+    const flame=document.createElement('i');
+    flame.style.setProperty('--flame-x',index*7.05+'%');
+    flame.style.setProperty('--flame-width',22+(index*11)%23+'px');
+    flame.style.setProperty('--flame-height',19+(index*17)%38+'px');
+    flame.style.setProperty('--flame-delay',-(index*31)%180+'ms');
+    return flame;
+  }));
+  paper.inert=true;
+  menu.classList.add('burning');
+  try {
+    await Promise.allSettled(menu.getAnimations().map(animation=>animation.finished));
+    if(!$('home').hidden) beginGame();
+  } finally {
+    menu.classList.remove('burning');
+    paper.inert=false;
+    fire.replaceChildren();
+  }
+};
 $('homeRecords').onclick=showRecords;
 $('homeLegacy').onclick=legacy;
 $('homeCodex').onclick=()=>{
