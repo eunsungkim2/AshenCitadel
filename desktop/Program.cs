@@ -265,9 +265,9 @@ internal sealed class GameWindow : Form
             for(let tick=0;tick<2100;tick++) stepExpedition(1/30);
             if(game.expedition.index!==0 || game.expedition.hp>=eventHp*.62) return 'uncapped expedition damage';
             for(let tick=0;tick<1000;tick++) stepExpedition(1/30);
-            if(boardUnitScale!==3 || boardCanvas.width!==6120 || boardCanvas.height!==6120 ||
+            if(boardUnitScale!==3 || boardCanvas.width!==6120 || boardCanvas.height!==5310 ||
                 groundCanvas.width!==boardCanvas.width || getComputedStyle(groundCanvas).pointerEvents!=='none')
-                return '6120-pixel layered board';
+                return '6120-by-5310 layered board';
             if(game.expedition.index!==1 || profile.essence!==points+1) return 'expedition boss reward';
             pressExtra('KeyG');
             if(!game.board[0] || game.expedition.unit) return 'expedition recall';

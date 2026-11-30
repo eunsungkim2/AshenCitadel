@@ -58,7 +58,10 @@ function canPair(unit) {
 function pairResult(unit) {
   return recipeTower(unit.star+1,promotionIdentity(unit));
 }
-const points = [[.3,0],[.3,4],[11.7,4],[11.7,.3],[7.85,.3],[7.85,11.7],[11.65,11.7],[11.65,7.85],[.35,7.85],[.35,11.65],[4,11.65],[4,0]];
+const laneRows=[.30,3.13,6.98,9.81];
+const [topLane,upperLane,lowerLane,bottomLane]=laneRows;
+const points = [[.3,0],[.3,upperLane],[11.7,upperLane],[11.7,topLane],[7.85,topLane],
+  [7.85,bottomLane],[11.65,bottomLane],[11.65,lowerLane],[.35,lowerLane],[.35,bottomLane],[4,bottomLane],[4,0]];
 const segments = points.slice(1).map(([x,y], i) => {
   const [a,b] = points[i];
   return { a,b,x,y,length: Math.hypot(x-a,y-b) };
@@ -160,28 +163,18 @@ const blockLayout = [
 ];
 const cellPitch=.93;
 const plotHalfCell=.49;
-const plotRoadClearance=.46;
 // Lane centerlines define each plot's bounds, including the open outer edges.
 const plotColumns=[
   [.30,4,7.85,11.70],
   [.325,4,7.85,11.675],
   [.35,4,7.85,11.65]
 ];
-const plotRows=[
-  [.30,4,7.85,11.65],
-  [.30,4,7.85,11.675],
-  [.30,4,7.85,11.70]
-];
 const blocks=blockLayout.map(([columns,rows],index)=>{
   const row=Math.floor(index/3), column=index%3;
-  const horizontal=plotColumns[row], vertical=plotRows[column];
+  const horizontal=plotColumns[row];
   const centerX=(horizontal[column]+horizontal[column+1])/2;
-  const centerY=(vertical[row]+vertical[row+1])/2;
-  const rowSpan=(rows-1)*cellPitch;
-  // Align short plots to the same lower edge across the row, just clear of the road.
-  const lowerLane=Math.min(...plotRows.map(bounds=>bounds[row+1]));
-  const y=rows===2?lowerLane-plotRoadClearance-plotHalfCell-rowSpan:centerY-rowSpan/2;
-  return {columns,rows,x:centerX-(columns-1)*cellPitch/2,y};
+  const centerY=(laneRows[row]+laneRows[row+1])/2;
+  return {columns,rows,x:centerX-(columns-1)*cellPitch/2,y:centerY-(rows-1)*cellPitch/2};
 });
 const cells = [];
 for (const [index,block] of blocks.entries()) {
@@ -1628,7 +1621,7 @@ function renderUnitStats(container,unit) {
 const boardCanvas=$('board');
 const groundCanvas=$('boardGround');
 const sceneResolution=9;
-const boardWidth=680,boardHeight=680,boardUnitScale=3;
+const boardWidth=680,boardHeight=590,boardUnitScale=3;
 const demonCache=new Map();
 function prepareBoard() {
   if(boardCanvas.width===boardWidth*sceneResolution) return;
@@ -2058,11 +2051,11 @@ function paintRange() {
 function makeGround() {
   const ctx=groundCanvas.getContext('2d');
   ctx.scale(sceneResolution,sceneResolution);
-  const stone=ctx.createRadialGradient(340,345,170,340,345,414);
+  const stone=ctx.createRadialGradient(boardWidth/2,boardHeight/2,170,boardWidth/2,boardHeight/2,414);
   stone.addColorStop(0,'#454631');stone.addColorStop(1,'#262b22');
   ctx.fillStyle=stone;
   ctx.fillRect(0,0,boardWidth,boardHeight);
-  floor(-.27,-.26,12.44,12.45,'#50553a','#837358',2,ctx);
+  floor(-.27,-.26,12.44,bottomLane+.75,'#50553a','#837358',2,ctx);
   function flecks(left,top,width,height,colors) {
     for(let y=0;y<height-4;y+=7) for(let x=0;x<width-4;x+=8) {
       const sample=(Math.imul(x+left,53)^Math.imul(y+top,197))>>>0;
@@ -2076,7 +2069,7 @@ function makeGround() {
       }
     }
   }
-  flecks(2,5,676,670,['#566044','#71664a','#444b36','#949069']);
+  flecks(2,5,boardWidth-4,boardHeight-10,['#566044','#71664a','#444b36','#949069']);
   ctx.lineJoin='round';
   function road(color,width) {
     ctx.beginPath();
@@ -2167,10 +2160,10 @@ function makeGround() {
   const rock=['.....aa...','...aabaa..','..abcccaa.','.abbcbbbao','oabbbbbboo','..oooooo..'];
   for(const [x,y,size] of [[5,81,3],[31,223,2],[7,374,3],[22,542,2],[641,82,3],[648,278,2],[640,421,3],[647,590,2]]) {
     const shade=y%3===0?'#757746':'#4a583a';
-    drawPixels(ctx,thicket,{a:'#354130',b:shade,c:'#899362',h:'#88664b',o:'#44382b'},x,y,size);
+    drawPixels(ctx,thicket,{a:'#354130',b:shade,c:'#899362',h:'#88664b',o:'#44382b'},x,Math.round(y*boardHeight/680),size);
   }
   for(const [x,y] of [[22,143],[10,304],[23,475],[645,157],[648,361],[648,541],[310,641]]) {
-    drawPixels(ctx,rock,{a:'#736d5e',b:'#56544b',c:'#a29d87',o:'#3a3d33'},x,y,2);
+    drawPixels(ctx,rock,{a:'#736d5e',b:'#56544b',c:'#a29d87',o:'#3a3d33'},x,Math.round(y*boardHeight/680),2);
   }
   for (const [x,text,color] of [[.3,'입구','#f9a47f'],[4,'출구','#a4bff9']]) {
     const p=project(x,0);

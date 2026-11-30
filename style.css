@@ -145,7 +145,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;position:relative
 canvas{width:100%;display:block;aspect-ratio:1;touch-action:manipulation;image-rendering:pixelated}
 .board-surface{position:relative;width:min(100%,max(440px,calc(100dvh - 125px)));margin:auto;transform-origin:top left}
 #boardGround{position:absolute;inset:0;height:100%;pointer-events:none}
-#board{position:relative}
+#board{position:relative;aspect-ratio:auto}
 .map.zoomed canvas{cursor:grab}
 .map.dragging canvas{cursor:grabbing}
 .range-button{padding:2px 5px;margin:1px 0 3px;font-size:.79rem}
