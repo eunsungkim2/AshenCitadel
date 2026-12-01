@@ -126,24 +126,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @keyframes gem-glow{to{filter:drop-shadow(0 0 8px var(--glow)) drop-shadow(0 0 19px var(--glow)) brightness(1.16)}}
 @media(prefers-reduced-motion:reduce){.gem-orbit i,.gem-orbit img{animation:none}}
 header,main{width:min(1480px,96%);margin:auto}
-header{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 20px;padding:10px 0;background:var(--bg)}
-header .soul-total{grid-column:2;grid-row:1;white-space:nowrap;font-weight:700}
-.soul-total strong{color:var(--ember);font-variant-numeric:tabular-nums}
-header .stats{grid-row:2;grid-column:1/-1;justify-self:center;width:min(100%,680px)}
-header #legacy{grid-column:3;grid-row:1;justify-self:end}
+header{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px 16px;padding:5px 8px;background:var(--bg);font-size:.86rem}
+.header-start,.header-end{display:flex;align-items:center;gap:6px 16px}
+.header-end{justify-content:flex-end}
+header h1{font-size:1rem;white-space:nowrap}
+header .soul-total,.round-stat{white-space:nowrap}
+.soul-total{font-weight:700}
+.soul-total strong,.round-stat strong,.stats strong{color:var(--ember);font-variant-numeric:tabular-nums}
+header #legacy,.battle-bar button{padding:4px 8px;white-space:nowrap;font-size:.83rem}
 h1,h2,p{margin:0}
 h1{font-size:clamp(1.05rem,2vw,1.65rem);color:var(--text)}
 h2{font-size:1.05rem;margin-bottom:10px}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;position:relative;padding-bottom:12px}
 .battle,.panel,dialog{background:var(--panel);border:1px solid var(--edge);border-radius:12px}
 .battle{align-self:start;overflow:hidden}
-.stats,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;padding:12px 15px}
-.stats{justify-content:space-between;color:var(--muted);padding:0;flex:1;max-width:680px}
-.stats strong{color:var(--ember);margin-left:5px}
-.wave-preview{padding:0 15px 8px;color:var(--muted);font-size:.86rem}
-.map{position:relative;background:radial-gradient(ellipse at center,#30382b 12%,#252c24 56%,#171a19 100%);overflow:hidden}
+.stats{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px 16px;color:var(--muted)}
+.stats span{white-space:nowrap}
+.battle-bar{display:flex;align-items:center;gap:6px;padding:4px 8px}
+.wave-preview{flex:1;color:var(--muted);font-size:.78rem}
+.map{position:relative;isolation:isolate;background:radial-gradient(ellipse at center,#30382b 12%,#252c24 56%,#171a19 100%);overflow:hidden}
+#battleAsh{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#battleAsh i{position:absolute;width:var(--size);height:var(--size);background:#d7c2a5;animation:ash-drift var(--duration) linear infinite}
+@keyframes ash-drift{
+  0%{opacity:0;transform:translate(-64px,20px)}
+  28%{opacity:.50}
+  72%{opacity:.27}
+  100%{opacity:0;transform:translate(92px,-44px)}
+}
+@media(prefers-reduced-motion:reduce){#battleAsh i{animation:none;opacity:.14}}
+.battle-tools{position:absolute;top:10px;right:12px;z-index:3;padding:0;border:1px solid var(--edge);border-radius:6px;background:#221720ee;font-size:.83rem}
+.battle-tools summary{padding:6px 9px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;width:min(320px,70vw);padding:8px 10px 12px;border-top:1px solid var(--edge)}
+.controls .keys{flex-basis:100%;line-height:1.7}
 canvas{width:100%;display:block;aspect-ratio:1;touch-action:manipulation;image-rendering:pixelated}
-.board-surface{position:relative;width:min(100%,max(440px,calc(100dvh - 125px)));margin:auto;transform-origin:top left}
+.board-surface{position:relative;width:min(100%,max(440px,calc(100dvh - 95px)));margin:auto;transform-origin:top left}
 #boardGround{position:absolute;inset:0;height:100%;pointer-events:none}
 #board{position:relative;aspect-ratio:auto}
 .map.zoomed canvas{cursor:grab}
@@ -228,9 +244,16 @@ dialog:has(.research-tree){width:min(760px,94vw);max-width:none}
   aside{position:absolute;z-index:3;bottom:55px;left:16px;width:min(230px,17vw);grid-template-columns:1fr}
   .panel{background:#201c19ed;border-color:#685543}
   .panel:has(> details[open]){max-height:min(44dvh,460px);overflow:auto}
-  .board-surface{width:min(calc(66vw - 38px),max(440px,calc(100dvh - 125px)))}
+  .board-surface{width:min(calc(66vw - 38px),max(440px,calc(100dvh - 95px)))}
 }
-@media(max-width:530px){aside{grid-template-columns:1fr}.stats,.controls{gap:8px 12px;font-size:.9rem}.phase{font-size:.8rem}}
+@media(max-width:630px){
+  header{gap:4px 8px}
+  .header-start{gap:5px;flex-wrap:wrap}
+  .header-end{display:contents}
+  header .stats{grid-row:2;grid-column:1/-1;justify-content:center}
+  header #legacy{grid-column:3;grid-row:1;justify-self:end}
+}
+@media(max-width:530px){aside{grid-template-columns:1fr}.phase{font-size:.8rem}}
 
 #enemyCodex li{display:flex;align-items:center;gap:6px}
 #enemyCodex canvas{flex:none;width:48px;height:48px;image-rendering:pixelated}
@@ -243,3 +266,19 @@ dialog:has(.research-tree){width:min(760px,94vw);max-width:none}
 #relicCodex .relic-ownership{color:var(--ember)}
 
 .settings-sound{display:block;margin:12px 0}
+
+dialog:has(.ticket-picker){width:min(440px,92vw);max-width:none;padding:16px}
+.ticket-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+  margin:12px 0 7px;padding:7px;
+  background:repeating-conic-gradient(#72945035 0% 25%,#233d2440 0% 50%) 0 0/7px 5px,#395931;
+  border:3px ridge #748353;box-shadow:inset 0 0 12px #192719;
+}
+.ticket-grid button{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  min-width:0;margin:0;padding:3px;background:#15251766;border-color:#9bad6790;
+  font-size:.77rem;overflow-wrap:anywhere;
+}
+.ticket-grid button:hover{background:#253d22;border-color:#ffe3a3}
+.ticket-grid canvas{width:min(100%,54px);aspect-ratio:54/61;pointer-events:none}
+.ticket-grid strong{color:#ffdf9c;font-variant-numeric:tabular-nums}

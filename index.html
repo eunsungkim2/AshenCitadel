@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>잿빛성체</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script src="assets/demon-sprites.js?v=1" defer></script>
   <script src="assets/angel-sprites.js" defer></script>
   <script src="assets/demon-attack-sprites.js?v=1" defer></script>
   <script src="assets/title-art.js?v=3" defer></script>
-  <script src="game.js?v=40" defer></script>
+  <script src="game.js?v=41" defer></script>
 </head>
 <body>
   <section id="home" class="home">
@@ -32,28 +32,36 @@
     </div>
   </section>
   <header id="gameHeader" hidden>
-    <h1>잿빛성체</h1>
-    <div class="soul-total">영혼 <strong id="gold"></strong></div>
-    <div class="stats">
-      <div>라운드 <strong id="round"></strong></div><div>내구도 <strong id="life"></strong></div>
-      <div>처치 <strong id="kills"></strong></div>
+    <div class="header-start">
+      <h1>잿빛성체</h1>
+      <div class="round-stat">라운드 <strong id="round"></strong></div>
     </div>
-    <button id="legacy">계승</button>
+    <div class="soul-total">영혼 <strong id="gold"></strong></div>
+    <div class="header-end">
+      <div class="stats"><span>내구도 <strong id="life"></strong></span><span>처치 <strong id="kills"></strong></span></div>
+      <button id="legacy">계승</button>
+    </div>
   </header>
   <main id="gameScreen" hidden>
     <section class="battle" aria-label="전투">
-      <div class="controls">
-        <button id="wave" class="primary" aria-keyshortcuts="Space">웨이브 시작</button>
-        <button id="pauseMenu" aria-keyshortcuts="Escape">설정 · Esc</button>
-        <button id="researchSkill" hidden aria-keyshortcuts="H">공허 파동 · H</button>
-        <label><input type="checkbox" id="auto"> 자동 시작</label>
-        <label>속도 <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
-        <label><input type="checkbox" id="sound"> 공격 효과음</label>
-        <span class="keys"><kbd>Space</kbd> 시작·정지 <kbd>Q</kbd> 구매 <kbd>W</kbd> 배치 <kbd>E</kbd> 판매 <kbd>R</kbd> 합성 <kbd>F</kbd> 파견 <kbd>G</kbd> 복귀</span>
-        <span class="keys">Ctrl+휠 확대 · 확대 후 왼쪽 드래그 이동</span>
+      <div class="battle-bar">
+        <p id="wavePreview" class="wave-preview" aria-live="polite"></p>
+        <button id="wave" class="primary" aria-keyshortcuts="Space" title="Space">웨이브 시작</button>
+        <button id="pauseMenu" aria-keyshortcuts="Escape" title="Esc">설정</button>
       </div>
-      <p id="wavePreview" class="wave-preview" aria-live="polite"></p>
-      <div class="map"><div class="board-surface"><canvas id="boardGround" aria-hidden="true"></canvas><canvas id="board" width="680" height="590" aria-label="9개 구역 · 63개 배치 칸 · Ctrl+휠 확대, 확대 후 왼쪽 드래그로 이동"></canvas></div>
+      <div class="map"><div id="battleAsh" aria-hidden="true"></div>
+        <details class="battle-tools">
+          <summary>전투 조작</summary>
+          <div class="controls">
+            <button id="researchSkill" hidden aria-keyshortcuts="H">공허 파동 · H</button>
+            <label><input type="checkbox" id="auto"> 자동 시작</label>
+            <label>속도 <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+            <label><input type="checkbox" id="sound"> 공격 효과음</label>
+            <span class="keys"><kbd>Space</kbd> 시작·정지 <kbd>Q</kbd> 구매 <kbd>W</kbd> 배치 <kbd>E</kbd> 판매 <kbd>R</kbd> 합성 <kbd>F</kbd> 파견 <kbd>G</kbd> 복귀</span>
+            <span class="keys">Ctrl+휠 확대 · 확대 후 왼쪽 드래그 이동</span>
+          </div>
+        </details>
+        <div class="board-surface"><canvas id="boardGround" aria-hidden="true"></canvas><canvas id="board" width="680" height="590" aria-label="9개 구역 · 63개 배치 칸 · Ctrl+휠 확대, 확대 후 왼쪽 드래그로 이동"></canvas></div>
         <button id="autoMerge" class="primary" hidden>전체 자동 합성</button>
         <div id="phase" class="phase"></div>
         <div id="towerTooltip" role="tooltip" hidden></div>
@@ -74,7 +82,7 @@
       <p id="eventInfo"></p><div id="eventActions"><button id="sendEvent" aria-keyshortcuts="F">파견 · F</button><button id="recallEvent" aria-keyshortcuts="G">복귀 · G</button></div>
     </section>
   </main>
-  <dialog id="dialog"><h2 id="dialogTitle"></h2><div id="dialogBody"></div></dialog>
+  <dialog id="dialog" aria-labelledby="dialogTitle"><h2 id="dialogTitle"></h2><div id="dialogBody"></div></dialog>
   <dialog id="settingsDialog" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle">게임 설정</h2>
     <button id="resumeGame" autofocus>게임 재개</button>

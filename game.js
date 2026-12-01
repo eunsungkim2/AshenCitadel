@@ -29,11 +29,10 @@ const families=[
 ];
 const forgedFives=['지옥 불꽃의 검','서리 심장의 기사','폭풍의 단죄자','황금 성역의 수호자','황혼의 예언자','균형의 심판자'];
 const sixNames=['분노의 집행관','나태의 수호자','교만의 전령','탐욕의 집사','색욕의 사제','폭식의 포식자','질투의 망령'];
-const sinFamilies=[0,1,2,3,4,8,10];
 const specialLineages=[
-  {base:'공허의 파편',recruitRole:4,result:'공허 군주 녹스',materials:[[3,0],[2,1],[1,3]],palette:['#c285fe','#483685','#e0ffe9','#96bfb3']},
-  {base:'심연 추적자',recruitRole:0,result:'공허의 왕 오블리비온',materials:[[4,0],[3,2],[2,3]],palette:['#e78cd5','#5f306f','#ffe1fa','#b592b5']},
-  {base:'망각의 사도',recruitRole:5,result:'망각의 여왕 모르가',materials:[[4,4],[3,1],[2,2]],palette:['#8de3ca','#335979','#effff1','#80a4c3']}
+  {base:'공허의 파편',recruitRole:4,result:'공허 군주 녹스',palette:['#c285fe','#483685','#e0ffe9','#96bfb3']},
+  {base:'심연 추적자',recruitRole:0,result:'공허의 왕 오블리비온',palette:['#e78cd5','#5f306f','#ffe1fa','#b592b5']},
+  {base:'망각의 사도',recruitRole:5,result:'망각의 여왕 모르가',palette:['#8de3ca','#335979','#effff1','#80a4c3']}
 ];
 const specialIdentity=star=>star<=4?families.length:star===5?families.length+forgedFives.length:sins.length;
 const rosterIds=star=>bundledDemonRoster[star-1] ?? [];
@@ -48,7 +47,7 @@ function roleFor(star,identity) {
   if(star>=6) return sins[identity].role;
   return identity<families.length?families[identity].role:identity-families.length;
 }
-const fourthRankFamilies=[0,1,2,3,4,10];
+const sinCraftFamilies=[0,1,2,3,4,5,10];
 const fifthRankPromotions={0:0,1:12,2:13,3:14,4:15,5:5,10:16};
 const promotionIdentity=unit=>unit.star===4?fifthRankPromotions[unit.identity]:unit.identity;
 function canPair(unit) {
@@ -243,7 +242,7 @@ let dirty = true;
 
 function reset() {
   game = {
-    round:1, phase:'ready', life:30, gold:100+profile.wealth*20, kills:0, missionKills:0,
+    round:1, phase:'ready', life:30, gold:80+profile.wealth*20, kills:0, missionKills:0,
     board:Array(cells.length).fill(null), reserve:[], nextSummonOrder:0, seen:[null,new Set(),new Set(),new Set()], passiveDone:new Set(),
     enemies:[], shots:[], relics:relicCatalog.map(()=>0), incomeTicks:0, soulRemainder:0,
     selected:null, pick:null, moving:false, travel:0, nextSpawn:0, spawned:0, count:0,
@@ -306,16 +305,30 @@ function recordEncounter(key) {
 }
 function openTicket(star) {
   if(!canCombine() || !game.tickets[star]) return;
-  const choices=star===5?rosterIds(star):regularRoster[star-1];
-  showDialog(star+'성 선택권','받을 악마 한 기를 선택하세요.',[
-    ...choices.map(identity=>[title(identity,star),()=>{
+  const choices=star>=4?rosterIds(star):regularRoster[star-1];
+  const content=document.createElement('div');
+  content.className='ticket-picker';
+  const grid=document.createElement('div');
+  grid.className='ticket-grid';
+  for(const identity of choices) {
+    const unit=recipeTower(star,identity);
+    const card=button(title(identity,star),()=>{
       if(!game.tickets[star]) return;
       game.tickets[star]--;
       game.runStarted=true;
-      addUnit(recipeTower(star,identity));closeDialog();mark(star+'성 선택권으로 악마를 받았습니다.');
-    }]),
-    ['취소',closeDialog]
-  ]);
+      addUnit(unit);
+      closeDialog();
+      mark(star+'성 선택권으로 악마를 받았습니다.');
+    });
+    const name=document.createElement('span');
+    name.textContent=card.textContent;
+    const count=document.createElement('strong');
+    count.textContent='보유 '+ownedUnitCount(star,identity)+'기';
+    card.replaceChildren(unitPortrait(unit,54,61),name,count);
+    grid.append(card);
+  }
+  content.append(grid,button('취소',closeDialog));
+  showDialog(star+'성 선택권','받을 악마 한 기를 선택하세요.',content);
 }
 function canDraw() {
   return canCombine() && !game.moving && game.mergeSource===null &&
@@ -423,28 +436,20 @@ function chooseCell(index) {
 }
 function requirements(star,identity) {
   if(isSpecial(star,identity)) {
-    const lineage=lineageIndex(star,identity);
-    const base=[0,specialIdentity(1)+lineage];
-    if(star===6) return [base,[4,0],[4,0],[3,0]];
-    return [base,...(lineage===1?[[6,0],[4,0]]:[[6,6],[4,4]])];
+    if(star===6) return [[5,fifthRankPromotions[4]],[4,0]];
+    return lineageIndex(star,identity)===1
+      ?[[6,0],[5,fifthRankPromotions[2]],[4,0]]
+      :[[6,6],[5,fifthRankPromotions[10]],[4,4]];
   }
-  const family=sinFamilies[identity], role=sins[identity].role;
-  if(star===6) {
-    if(identity===5) return [[4,3],[4,5],[3,5]];
-    return [[4,fourthRankFamilies[role]],[4,fourthRankFamilies[role]],[3,family]];
-  }
-  return [[6,identity],[4,fourthRankFamilies[role]],[4,identity===5?5:family]];
+  const family=sinCraftFamilies[identity];
+  const fifthRank=[5,fifthRankPromotions[family]];
+  if(star===6) return [fifthRank,[4,identity===5?3:family]];
+  return [[6,identity],fifthRank,[4,family]];
 }
-function recipeSlots(star,role,inventory=game.board,ordered) {
-  const used=new Set();
-  return requirements(star,role).map(([tier,type])=>{
-    const find=rank=>inventory.findIndex((unit,i)=>unit?.star===rank && unit.identity===type && !unit.locked && !used.has(i));
-    const index=ordered?(ordered.find(i=>{
-      const unit=inventory[i];
-      return unit.identity===type && (tier===0?unit.star<=3:unit.star===tier) && !used.has(i);
-    }) ?? -1):tier===0?([1,2,3].map(find).find(index=>index>=0) ?? -1):find(tier);
-    if (index>=0) used.add(index);
-    return index;
+function recipeSlots(star,identity,inventory=game.board,ordered) {
+  return requirements(star,identity).map(([tier,type])=>{
+    const matches=unit=>unit?.star===tier && unit.identity===type && !unit.locked;
+    return ordered?(ordered.find(index=>matches(inventory[index])) ?? -1):inventory.findIndex(matches);
   });
 }
 function canCraftUnit(star,identity) {
@@ -471,7 +476,7 @@ function mergeOverviewSlots() {
     const materials=requirements(star,identity);
     game.board.forEach((unit,index)=>{
       if(unit && !unit.locked && materials.some(([tier,id])=>
-        unit.identity===id && (tier===0?unit.star<=3:unit.star===tier))) slots.add(index);
+        unit.identity===id && unit.star===tier)) slots.add(index);
     });
   });
   return slots;
@@ -627,13 +632,8 @@ function showDialog(titleText, description, choices, locked=false) {
   const p=document.createElement('p');
   p.textContent=description;
   body.append(p);
-  for (const [label,action,disabled] of choices) {
-    const button=document.createElement('button');
-    button.textContent=label;
-    button.disabled=Boolean(disabled);
-    button.onclick=action;
-    body.append(button);
-  }
+  if(choices instanceof HTMLElement) body.append(choices);
+  else for(const [label,action,disabled] of choices) body.append(button(label,action,disabled));
   $('dialog').oncancel=event => { if (locked) event.preventDefault(); };
   if (!$('dialog').open) $('dialog').showModal();
 }
@@ -994,7 +994,12 @@ function offerRelics(round,finish) {
     const gold=base+tier*7;
     candidates.push({gold,weight,value,label:'영혼 '+Math.floor((gold+game.soulRemainder)/combatSoulDivisor),effect:'즉시 지급'});
   }
-  if(round>=20) candidates.push({star:5,weight:5,value:'gold',label:'5성 악마 선택권',effect:'원하는 5성 악마 한 기 선택'});
+  if(round>=20) {
+    candidates.push(
+      {star:4,weight:6,value:'gold',label:'4성 악마 선택권',effect:'원하는 4성 악마 한 기 선택'},
+      {star:5,weight:5,value:'gold',label:'5성 악마 선택권',effect:'원하는 5성 악마 한 기 선택'}
+    );
+  }
   for(const [star,weight,value] of [[1,10,'bronze'],[2,7,'silver'],[3,4,'gold']]) {
     candidates.push({star,weight,value,label:star+'성 선택권',effect:'원하는 정규 악마 한 기 선택'});
   }
@@ -1246,7 +1251,7 @@ function renderRecipes() {
       const materials=requirements(star,identity).map(([tier,type])=>{
         const material=document.createElement('li');
         material.className='recipe-material';
-        material.textContent=tier===0?title(type,1)+' (1~3성 중 한 기)':title(type,tier)+' '+tier+'성';
+        material.textContent=title(type,tier)+' '+tier+'성';
         return material;
       });
       const list=document.createElement('ul');
@@ -1430,7 +1435,7 @@ function renderUI() {
   const ticketUI=$('tickets');
   if(ticketUI.dataset.state!==game.tickets.join(',')+':'+canCombine()) {
     ticketUI.dataset.state=game.tickets.join(',')+':'+canCombine();
-    ticketUI.replaceChildren(...[1,2,3,5].filter(star=>star!==5 || game.tickets[star]>0).map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
+    ticketUI.replaceChildren(...[1,2,3,4,5].filter(star=>star!==5 || game.tickets[star]>0).map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
       !canCombine() || game.tickets[star]===0)));
   }
   const relicBox=$('relics');
@@ -1564,6 +1569,16 @@ function drawDemon(context,unit,x,y,scale,silhouette=false) {
   context.restore();
   return true;
 }
+function unitPortrait(unit,width,height) {
+  const portrait=document.createElement('canvas');
+  portrait.width=width*sceneResolution;
+  portrait.height=height*sceneResolution;
+  portrait.setAttribute('aria-hidden','true');
+  const context=portrait.getContext('2d');
+  context.scale(sceneResolution,sceneResolution);
+  drawDemon(context,unit,width/2,height-7,height/24);
+  return portrait;
+}
 function renderUnitStats(container,unit) {
   const key=unit?unit.identity+':'+unit.star+':'+profile.spark:'';
   if(container.dataset.unit===key) return;
@@ -1573,12 +1588,7 @@ function renderUnitStats(container,unit) {
   if(!unit) return;
   const card=document.createElement('div');
   card.className='profile-card';
-  const portrait=document.createElement('canvas');
-  portrait.width=48*sceneResolution; portrait.height=48*sceneResolution;
-  portrait.setAttribute('aria-hidden','true');
-  const portraitContext=portrait.getContext('2d');
-  portraitContext.scale(sceneResolution,sceneResolution);
-  drawDemon(portraitContext,unit,24,41,2);
+  const portrait=unitPortrait(unit,48,48);
   const heading=document.createElement('div');
   const name=document.createElement('strong');
   name.textContent=unitName(unit);
@@ -2687,6 +2697,17 @@ document.addEventListener('keydown',event=>{
 });
 $('auto').checked=profile.auto;
 $('auto').onchange=event=>{profile.auto=event.target.checked;game.autoTime=7;save();mark();};
+const ash=document.createDocumentFragment();
+for(let i=0;i<144;i++) {
+  const fleck=document.createElement('i');
+  fleck.style.left=(i*61.83%100)+'%';
+  fleck.style.top=(i*41.42%100)+'%';
+  fleck.style.setProperty('--size',(i%11===0?2:1)+'px');
+  fleck.style.setProperty('--duration',(8+i%13)+'s');
+  fleck.style.animationDelay=-(i*0.73%17)+'s';
+  ash.append(fleck);
+}
+$('battleAsh').append(ash);
 const recipeButtons=new Map();
 loadTitleArt();
 renderRecipes();

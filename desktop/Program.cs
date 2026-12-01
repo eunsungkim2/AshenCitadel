@@ -317,6 +317,17 @@ internal sealed class GameWindow : Form
             openTicket(2);
             document.querySelector('#dialogBody button').click();
             if(game.tickets[2]!==0 || game.reserve[0]?.star!==2 || isSpecial(2,game.reserve[0].identity)) return 'redeemed ticket';
+            awardTicket(4);
+            const fourthRank=recipeTower(4,rosterIds(4)[0]);
+            game.board[0]=fourthRank;
+            openTicket(4);
+            const fourthRankCards=[...document.querySelectorAll('.ticket-grid button')];
+            if(fourthRankCards.length!==rosterIds(4).length ||
+                !fourthRankCards[0].querySelector('canvas') ||
+                fourthRankCards[0].querySelector('strong')?.textContent!=='보유 1기') return 'fourth-rank ticket cards';
+            fourthRankCards[0].click();
+            if(game.tickets[4]!==0 || game.reserve.at(-1)?.star!==4) return 'fourth-rank ticket redemption';
+            game.board[0]=null;
             game.reserve.length=0;
             chooseCell(0);
             game.gold=100;
@@ -327,20 +338,21 @@ internal sealed class GameWindow : Form
                 return 'special random summon';
             for(const [star,identity] of [[6,specialIdentity(6)],[7,specialIdentity(7)],[7,specialIdentity(7)+1]]) {
                 const slots=requirements(star,identity);
-                if(slots.filter(([rank])=>rank===0).length!==1) return 'one special per recipe';
+                if(slots.map(([rank])=>rank).join()!==(star===6?'5,4':'6,5,4')) return 'special recipe ranks';
                 game.board.fill(null);
-                const required=slots[0][1];
-                slots.slice(1).forEach(([rank,id],i)=>{game.board[i+1]=recipeTower(rank,id);});
-                game.board[0]=recipeTower(2,required===specialIdentity(2)?required+1:specialIdentity(2));
-                if(recipeMatch(star,identity)) return 'wrong special accepted';
-                game.board[0]=recipeTower(star===6?1:3,required);
+                slots.forEach(([rank,id],i)=>{game.board[i]=recipeTower(rank,id);});
+                const required=game.board[0];
+                game.board[0]=recipeTower(2,specialIdentity(2));
+                if(recipeMatch(star,identity)) return 'wrong rank accepted';
+                game.board[0]=required;
                 const match=recipeMatch(star,identity);
-                if(!match || match.filter(index=>isSpecial(game.board[index].star,game.board[index].identity)).length!==1) return 'special recipe match';
+                if(!match || match.length!==slots.length) return 'special recipe match';
                 combine(match,recipeTower(star,identity));
                 if(game.board[0]?.identity!==identity || game.board[0]?.star!==star) return 'special result';
             }
             beginGame(); renderUI();
             const initialGold = game.gold;
+            if(initialGold!==80+profile.wealth*20) return 'starting souls';
             draw();
             if (game.gold !== initialGold || !document.getElementById('draw').disabled) return 'unselected draw';
             chooseCell(0); draw();
@@ -429,7 +441,7 @@ internal sealed class GameWindow : Form
                 const [tier,type] = needs[0];
                 game.board[0] = recipeTower(tier,type);
                 renderUI();
-                if (!progress.textContent.includes('33%') || !materials[0].classList.contains('available') ||
+                if (!progress.textContent.includes(star===6?'50%':'33%') || !materials[0].classList.contains('available') ||
                     materials[1].classList.contains('available')) return 'partial recipe progress';
                 needs.forEach(([tier,type],i)=>{game.board[i]=recipeTower(tier,type);});
                 renderUI();
