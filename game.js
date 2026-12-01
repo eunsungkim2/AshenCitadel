@@ -42,6 +42,7 @@ const isSpecial=(star,identity)=>identity>=specialIdentity(star) && rosterIds(st
 const lineageIndex=(star,identity)=>identity-specialIdentity(star)+(star===7?1:0);
 const lineageFor=(star,identity)=>specialLineages[lineageIndex(star,identity)];
 const maxStar=7;
+const ticketRanks=[1,2,3,4];
 function roleFor(star,identity) {
   if(isSpecial(star,identity)) return star<=3?lineageFor(star,identity).recruitRole:0;
   if(star>=6) return sins[identity].role;
@@ -251,7 +252,7 @@ function reset() {
     researchEarned:0, played:0, pulseUsed:false, runStarted:false,
     active:activeMissions.map(()=>({auto:false,armed:false,queued:false,alive:0,clears:0,wait:0})),
     expedition:{index:0,hp:eventChallenges[0].hp,unit:null,slot:null,wait:0,attack:null},
-    tickets:[0,0,0,0,0,0],
+    tickets:[0,0,0,0,0],
     plan:wavePlan(1), text:'전장의 빈 발판을 선택한 뒤 랜덤 소환을 누르세요.'
   };
   $('speed').value = '1';
@@ -296,6 +297,7 @@ function addUnit(unit) {
   recordAcquisition(unit);
 }
 function awardTicket(star) {
+  if(!ticketRanks.includes(star)) return;
   game.tickets[star]++;
   mark();
 }
@@ -304,8 +306,8 @@ function recordEncounter(key) {
   encounters.add(key);profile.encounters=[...encounters];save();mark();
 }
 function openTicket(star) {
-  if(!canCombine() || !game.tickets[star]) return;
-  const choices=star>=4?rosterIds(star):regularRoster[star-1];
+  if(!ticketRanks.includes(star) || !canCombine() || !game.tickets[star]) return;
+  const choices=star===4?rosterIds(star):regularRoster[star-1];
   const content=document.createElement('div');
   content.className='ticket-picker';
   const grid=document.createElement('div');
@@ -446,11 +448,9 @@ function requirements(star,identity) {
   if(star===6) return [fifthRank,[4,identity===5?3:family]];
   return [[6,identity],fifthRank,[4,family]];
 }
-function recipeSlots(star,identity,inventory=game.board,ordered) {
-  return requirements(star,identity).map(([tier,type])=>{
-    const matches=unit=>unit?.star===tier && unit.identity===type && !unit.locked;
-    return ordered?(ordered.find(index=>matches(inventory[index])) ?? -1):inventory.findIndex(matches);
-  });
+function recipeSlots(star,identity) {
+  return requirements(star,identity).map(([tier,type])=>
+    game.board.findIndex(unit=>unit?.star===tier && unit.identity===type && !unit.locked));
 }
 function canCraftUnit(star,identity) {
   return rosterIds(star).includes(identity) && (star<6 || ownedUnitCount(star,identity)===0);
@@ -488,12 +488,6 @@ function compareSummonSlots(a,b) {
 }
 function nextAutomaticMerge() {
   const ordered=game.board.flatMap((unit,index)=>unit && !unit.locked?[index]:[]).sort(compareSummonSlots);
-  // Use available higher-rank recipes before a pair can spend shared materials.
-  for(const star of [7,6]) for(const identity of rosterIds(star)) {
-    if(!canCraftUnit(star,identity)) continue;
-    const slots=recipeSlots(star,identity,game.board,ordered);
-    if(!slots.includes(-1)) return {slots,unit:recipeTower(star,identity)};
-  }
   const firstByType=new Map();
   for(const index of ordered) {
     const unit=game.board[index];
@@ -994,12 +988,7 @@ function offerRelics(round,finish) {
     const gold=base+tier*7;
     candidates.push({gold,weight,value,label:'영혼 '+Math.floor((gold+game.soulRemainder)/combatSoulDivisor),effect:'즉시 지급'});
   }
-  if(round>=20) {
-    candidates.push(
-      {star:4,weight:6,value:'gold',label:'4성 악마 선택권',effect:'원하는 4성 악마 한 기 선택'},
-      {star:5,weight:5,value:'gold',label:'5성 악마 선택권',effect:'원하는 5성 악마 한 기 선택'}
-    );
-  }
+  if(round>=20) candidates.push({star:4,weight:6,value:'gold',label:'4성 악마 선택권',effect:'원하는 4성 악마 한 기 선택'});
   for(const [star,weight,value] of [[1,10,'bronze'],[2,7,'silver'],[3,4,'gold']]) {
     candidates.push({star,weight,value,label:star+'성 선택권',effect:'원하는 정규 악마 한 기 선택'});
   }
@@ -1303,7 +1292,7 @@ function renderUI() {
   $('gold').textContent=game.gold;
   $('kills').textContent=game.kills;
   $('autoMerge').hidden=!game.mergeOverview;
-  $('autoMerge').disabled=!canCombine();
+  $('autoMerge').disabled=!canCombine() || (game.mergeOverview && !nextAutomaticMerge());
   $('phase').textContent=game.bossDissolve?'보스 격파':game.phase==='over'?'게임 종료':game.phase==='relic'?'보스 보상 선택':game.paused?'일시정지':game.phase==='wave'?
     (game.round%10===0?'보스전':'전투 중')+' · '+(game.count-game.spawned+game.enemies.length)+'마리'+
       (game.bossTime===null?(game.waveTime<roundMinimum?' · 최소 '+Math.max(0,Math.ceil(roundMinimum-game.waveTime))+'초':''):
@@ -1435,7 +1424,7 @@ function renderUI() {
   const ticketUI=$('tickets');
   if(ticketUI.dataset.state!==game.tickets.join(',')+':'+canCombine()) {
     ticketUI.dataset.state=game.tickets.join(',')+':'+canCombine();
-    ticketUI.replaceChildren(...[1,2,3,4,5].filter(star=>star!==5 || game.tickets[star]>0).map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
+    ticketUI.replaceChildren(...ticketRanks.map(star=>button(star+'성 선택권 '+game.tickets[star]+'장',()=>openTicket(star),
       !canCombine() || game.tickets[star]===0)));
   }
   const relicBox=$('relics');
