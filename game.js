@@ -2665,7 +2665,7 @@ $('sound').onchange=event=>{profile.sound=event.target.checked;save();if(profile
 document.addEventListener('pointerdown',activateAudio);
 document.addEventListener('keydown',activateAudio);
 document.addEventListener('keydown',event=>{
-  if(event.defaultPrevented || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || !$('home').hidden) return;
+  if(event.defaultPrevented || (event.repeat && event.code!=='Space') || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || !$('home').hidden) return;
   if(event.code==='Escape') {
     event.preventDefault();
     toggleSettings();
@@ -2673,6 +2673,7 @@ document.addEventListener('keydown',event=>{
   }
   if(modalOpen() || event.target.closest?.('input,select,textarea,[contenteditable]')) return;
   switch(event.code) {
+    case 'Space': if(!event.repeat) toggleWave(); break;
     case 'KeyQ': draw(); break;
     case 'KeyW': placeReward(game.selected,rewardForPlacement()); break;
     case 'KeyE': sellTower(game.selected); break;
