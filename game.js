@@ -1672,14 +1672,15 @@ function renderUnitStats(container,unit) {
 const boardCanvas=$('board');
 const groundCanvas=$('boardGround');
 const sceneResolution=9;
+const battlefieldResolution=3;
 const boardWidth=680,boardHeight=590,boardUnitScale=3;
 const demonCache=new Map();
 function prepareBoard() {
-  if(boardCanvas.width===boardWidth*sceneResolution) return;
+  if(boardCanvas.width===boardWidth*battlefieldResolution) return;
   for(const layer of [boardCanvas,groundCanvas]) {
-    layer.width=boardWidth*sceneResolution;layer.height=boardHeight*sceneResolution;
+    layer.width=boardWidth*battlefieldResolution;layer.height=boardHeight*battlefieldResolution;
   }
-  ctx.scale(sceneResolution,sceneResolution);
+  ctx.scale(battlefieldResolution,battlefieldResolution);
   makeGround();
 }
 function combatDemonSprite(unit) {
@@ -2101,7 +2102,7 @@ function paintRange() {
 }
 function makeGround() {
   const ctx=groundCanvas.getContext('2d');
-  ctx.scale(sceneResolution,sceneResolution);
+  ctx.scale(battlefieldResolution,battlefieldResolution);
   const stone=ctx.createRadialGradient(boardWidth/2,boardHeight/2,170,boardWidth/2,boardHeight/2,414);
   stone.addColorStop(0,'#454631');stone.addColorStop(1,'#262b22');
   ctx.fillStyle=stone;
@@ -2504,9 +2505,9 @@ function showOptions() {
   ]);
 }
 const arenaCanvas=$('eventArena');
-arenaCanvas.width=168*sceneResolution;arenaCanvas.height=88*sceneResolution;
+arenaCanvas.width=168*battlefieldResolution;arenaCanvas.height=88*battlefieldResolution;
 const arena=arenaCanvas.getContext('2d');
-arena.scale(sceneResolution,sceneResolution);
+arena.scale(battlefieldResolution,battlefieldResolution);
 function paintExpedition(now) {
   const zone=game.expedition, boss=activeExpeditionBoss();
   arena.fillStyle='#21172b';arena.fillRect(0,0,168,88);
